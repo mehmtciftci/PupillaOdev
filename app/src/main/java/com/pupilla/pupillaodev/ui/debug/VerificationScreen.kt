@@ -389,8 +389,8 @@ private fun ReadyDetails(
     } else {
         Text("Kalibrasyon (kart): ${String.format(Locale.US, "%.5f", calibration.mmPerPx)} mm/piksel")
         Text(
-            "Kart ucu 1: ${fmt(calibration.pointA.xPx)}, ${fmt(calibration.pointA.yPx)} px | " +
-                "uç 2: ${fmt(calibration.pointB.xPx)}, ${fmt(calibration.pointB.yPx)} px | " +
+            "Kart orta hat ucu 1: ${fmt(calibration.pointA.xPx)}, ${fmt(calibration.pointA.yPx)} px | " +
+                "ucu 2: ${fmt(calibration.pointB.xPx)}, ${fmt(calibration.pointB.yPx)} px | " +
                 "mesafe: ${fmt(calibration.distancePx)} px"
         )
     }
