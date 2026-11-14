@@ -8,13 +8,13 @@
 
 ## ŞU ANKİ DURUM
 - **Aktif faz:** Faz 4 (Kalibrasyon) — başlayacak; Faz 3 kabul maddesi kullanıcı tarafından doğrulandı
-- **Kod var mı?** Evet. Kotlin + Compose iskeleti, M1 EXIF/koordinat yardımcıları, CameraX çekim akışı, MediaPipe Face Landmarker ve geçici doğrulama ekranı mevcut. Yalnızca uygulama önbelleğinde geçici fotoğraf kullanılıyor.
-- **M1–M5 yazıldı mı?** M1'in ilk uygulaması Codex GPT-6 tarafından yazıldı; Claude Sonnet 5.5 incelemesinden sonra seçilen düzeltmeler Codex tarafından eklendi. Birim testleri geçti; kullanıcı 468=sağ, 473=sol eşlemesini, ön/arka kamera dikey/yatay kayıt yönlerini ve 09:22 karesinde iris merkezlerini doğruladı. M3 kodu Claude Sonnet 5.5 paketinden entegre edildi; 51 birim testi ve derleme geçti; poz eksenleri/kalite davranışı telefonda gözlemlendi, eşik seçimi ve bazı kalite kontrollerinin doğrulaması açık. M2/M4/M5 kodu yok.
-- **Son güncelleme:** 2026-11-14 09:22 (kullanıcının telefon teyidi; Codex masaüstü, yerel saat)
-- **Genel özet:** Faz 0–3 kabul maddeleri karşılandı. Kullanıcı 09:22 fotoğrafında kırmızı 468 ve mavi 473 noktalarının iki iris merkezinde olduğunu telefonda görsel olarak doğruladı. M3 kodu Claude Sonnet 5.5 paketinden entegre edildi; `testDebugUnitTest`: 51 test, 0 hata; `assembleDebug`: başarılı. M3 poz/kalite eşikleri danışman veya gerçek referans ölçüm verisiyle belirlenmedi; Config değerleri null, kalite kararı `UNDETERMINED` ve M3 modülü tamamlanmış sayılmıyor. Bu eşik kararı Faz 5 referans sonuçlarıyla tekrar ele alınacak. Sıradaki Faz 4, M2 geometri ve M4 dokunmatik işaretleme kritik modüllerini gerektiriyor; bunlar için kod Claude'dan alınacak. M5 yok.
+- **Kod var mı?** Evet. Kotlin + Compose iskeleti, M1 EXIF/koordinat yardımcıları, CameraX çekim akışı, MediaPipe Face Landmarker ve doğrulama ekranı mevcut. Fotoğraflar uygulama önbelleğinde geçici kullanılıyor.
+- **M1–M5 yazıldı mı?** M1 ve M3 kodları mevcut; M3 eşik seçimi hâlâ açık. M2 kalibrasyon kısmı ve M4 kart ucu işaretleme ekranı Claude Sonnet 5.5 patch'inden entegre edildi; 73 birim testi ve derleme geçti, gerçek telefon doğrulaması bekliyor. M2'nin PD/yükseklik kısımları ve M5 kodu yok.
+- **Son güncelleme:** 2026-11-14 (Faz 4 patch entegrasyonu; saat cihazda doğrulanmadı)
+- **Genel özet:** Faz 0–3 kabul maddeleri karşılandı. Faz 4 kalibrasyon/işaretleme patch'i mevcut koda temiz uygulandı. `testDebugUnitTest`: 73 test, 0 hata; `assembleDebug`: başarılı. Telefon ADB'de bağlı değildi; dokunmatik/zoom ve gerçek kart kalibrasyonu doğrulanmadı. M3 eşikleri null kalıyor; M3 tamamlanmış sayılmıyor. Faz 4 devam ediyor; M4'te ekran döndürmede fotoğraf/işaretlerin kaybolması ve M2 kalibrasyon fonksiyonunun görüntü dışı noktaları reddetmemesi Claude'a gösterilecek açık noktalardır.
 
 ## SONRAKİ YZ BURADAN DEVAM ETSİN
-- Faz 0–3 kabul maddeleri karşılandı. Kullanıcı 09:22 fotoğrafında iki iris işaretini merkezde doğruladı. M3 poz/kalite kodu mevcut; kullanıcı telefonda temel poz yönlerini ve açık/kapalı göz ile ışık/bulanıklık davranışını gözlemledi. Eşikler danışman/ölçüm hatası verisi olmadan belirlenmedi; `Config` değerleri null ve M3 modülü hâlâ tamamlanmadı. Bu M3 kalibrasyonu Faz 5'te gerçek referans ölçümleriyle yeniden ele alınacak. Şimdi Faz 4'e geçilecek: Claude Sonnet 5.5'ten M2 kalibrasyon/geometri çekirdeği ve M4 dokunmatik işaretleme kodu alınacak. `PROJECT_SPEC.md` değiştirilmedi.
+- Faz 0–3 kabul maddeleri karşılandı. Faz 4 patch'i (`faz4_kalibrasyon.patch`) 8 dosyayı değiştirdi/ekledi ve temiz uygulandı. `testDebugUnitTest`: 73/73 geçti, hata yok; `assembleDebug`: BUILD SUCCESSFUL. İlk Gradle denemesi `JAVA_HOME` ayarlı olmadığından başlamadı; Android Studio JBR ve SDK yolları yalnız süreç ortamına verilince iki görev de geçti. ADB `devices -l` boştu; fiziksel test yapılmadı. İlk telefon adımı: telefonu USB ile bağla, `adb devices` ile cihazın `device` olarak göründüğünü doğrula, sonra debug APK'yı kurup kart kalibrasyonu/zoom adımlarını dene. Ekran döndürme fotoğraf durumunu sıfırlıyor; bu M4 kabulü için Claude'a sorulmalı. M2'nin `calibrate` fonksiyonu noktaların `imageSpace` kimliğini kontrol ediyor ama `isInsideImage` kontrol etmiyor; UI dış dokunuşu engellese de saf API'de görüntü dışı nokta kabul edilebilir. M3 eşikleri null kalacak ve Faz 5 referans ölçüm verisine kadar ertelenecek.
 - Kullanıcı 2026-11-14 08:08'de ilk M3 yüz fotoğrafını çekti. Ekran saati 08:08 ve ekran yakalama dosyası 08:08:27 idi; ADB cihaz saati hemen sonra 08:09:04 (+03:00) gösterdi. Ekran güncel: ön kamera, ekran dönüşü 0°, EXIF 1 NORMAL, `includesMirror=false`, bitmap 1728×2304 px. Ekran değerleri: yaw −2.31°, pitch 4.57°, roll −0.70°, matris `COLUMN_MAJOR`; en küçük göz açıklığı 0.32, ortalama luma 146.65, Laplace varyansı 125.99. Karar `UNDETERMINED`, ret yok; altı eşik kontrolü null olduğu için eksik listeleniyor. Kullanıcı fotoğrafı depoya/sohbete eklenmedi. İlk gözlem sırasında pozun düz karşıya bakış olup olmadığı henüz belirtilmemişti.
 - `ImageCapture.Metadata.isReversedHorizontal=false` resmi CameraX API'sinde kaydedilen yön/ayna metaverisini tanımlar; bu gerçek piksellerin aynasız olduğunu kanıtlamaz. Ekrandaki `includesMirror` EXIF dönüşüm bilgisidir; `R` testinin gözlemi esas alınır. Bu seçimler `IrisEyeAssignment`'a bağlanmaz ve `eyeOfIndex468` null kalır.
 - Gerçek cihaz protokolü: Her kamera ve telefon yönelimi için EXIF değeri, `includesMirror`, "R"'nin doğru okunup okunmadığı ve 468'in hangi gözde olduğu sonuç tablosuna yazılsın; fotoğraf saklanmasın. Sağ gözü kapatmak yerine sağ yanağa renkli işaret veya "SAĞ" kartı koy, işaretin hangi iriste göründüğünü kontrol et; hafif eğik başla tekrar et. Ön/arka kamera ve yatay/dikey yönleri ayrı dene. Gerçek sonuç doğrulanmadan kalıcı handedness tablosu/sağ-sol ataması oluşturma.
@@ -33,7 +33,7 @@
 | 1 | İskelet | Bitti | Altı paket dizini ve Config eklendi; assembleDebug başarılı, Xiaomi telefonda uygulama açıldı |
 | 2 | Kamera ve fotoğraf yakalama | Bitti | Ön/arka dikey/yatay yön testleri geçti; yatay önizleme ile sonuç fotoğrafı/seçim paneli kullanıcı telefonunda doğrulandı |
 | 3 | Yüz/iris tespiti | Bitti | Gerçek yüzde kırmızı 468 ve mavi 473 noktalarının iris merkezinde olduğu 09:22 karesinde kullanıcı tarafından doğrulandı. M3 kalite eşiği modül kararı ayrı olarak açık; Faz 5'te referans ölçümleriyle ele alınacak |
-| 4 | Kalibrasyon | Devam ediyor | M2 geometri/kalibrasyon ve M4 dokunmatik işaretleme kritik modülleri için Claude Sonnet 5.5 teslimi bekleniyor |
+| 4 | Kalibrasyon | Devam ediyor | Claude Sonnet 5.5 patch'i entegre edildi; 73 JVM testi ve `assembleDebug` geçti. Telefon doğrulaması bekliyor; ekran döndürmede durum kaybı ve M2 görüntü sınırı kontrolü açık |
 | 5 | Pupilla mesafesi | Başlanmadı | |
 | 6 | Montaj yüksekliği | Başlanmadı | |
 | 7 | Arayüz | Başlanmadı | |
@@ -106,7 +106,7 @@ Durum değerleri: Başlanmadı / Devam ediyor / Bitti (kabul kriteri doğruland�
 - Hedef katılımcı sayısı?
 - Hata toleransı eşiği (ör. kaç mm içi "kabul edilebilir")? Kullanıcı/danışman belirlemeli.
 - Çekim protokolü: kart + yüz + çerçeve tek fotoğrafta mı (spec §2.7 önerisi), yoksa PD ve montaj yüksekliği için ayrı fotoğraflar mı? Çekim mesafesi kaç cm olacak? (kullanıcı/danışman belirlemeli)
-- M3: Baş hareketleri ve kalite göstergeleri telefonda gözlemlendi (özet ve ölçümler günlükte); kullanıcı danışmanın eşik vermediğini bildirdi. `maxAbsYawDeg`, `maxAbsPitchDeg`, `maxAbsRollDeg`, `minEyeApertureRatio`, `minMeanLuma`, `minLaplacianVariance` için karar bekleniyor. YZ bu değerleri uydurmayacak; eşikler belirlenene kadar M3 sonucu `UNDETERMINED` ve Faz 3 tamamlanmayacak.
+- M3: Baş hareketleri ve kalite göstergeleri telefonda gözlemlendi; kullanıcı danışmanın eşik vermediğini bildirdi. `maxAbsYawDeg`, `maxAbsPitchDeg`, `maxAbsRollDeg`, `minEyeApertureRatio`, `minMeanLuma`, `minLaplacianVariance` null. YZ bu değerleri uydurmayacak; M3 sonucu `UNDETERMINED` ve M3 tamamlanmış değil. Faz 3 iris-merkezi kabulü karşılandı; M3 eşikleri Faz 5 referans verisiyle tekrar değerlendirilecek.
 - M3: Göz açıklığı landmark indeksleri (33/133/159/145 ve 362/263/386/374) bu projedeki model görüntüsünde göz kapaklarına oturuyor mu? Telefonla görsel kontrol edilmeli.
 - M3: `numFaces=1` nedeniyle `MULTIPLE_FACES` reddi erişilemez. Spec'teki `numFaces=1` kararı korunuyor; 2 yüze çıkmak istenirse kullanıcı onayı gerekir.
 
@@ -133,10 +133,15 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 
 ---
 
+- M4/Faz 4: Doğrulama ekranındaki fotoğraf ve kart işaretleri remember durumunda; Activity yön değişiminde yeniden yaratılırsa seçim akışı kaybolur. Gerçek cihaz yön değiştirme testi yapılmadı.
+- M2/Faz 4: CardCalibration.calibrate ImageSpace kimliğini kontrol eder, ancak noktaların imageSpace sınırları içinde olduğunu doğrulamaz. Güncel UI dış dokunuşları engeller; saf fonksiyon doğrudan çağrıldığında görüntü dışı iki noktayla makul ölçek üretebilir.
+- Faz 4 sonuç ekranında “Kamera:ÖN/ARKA” metninde iki nokta sonrası boşluk eksik; anlamı etkilemeyen arayüz yazım hatası, patch'e sadık kalmak için değiştirilmedi.
+
 ## DOĞRULANMAMIŞ / GEÇİCİ DEĞERLER
 (Poz eşikleri, parlaklık/bulanıklık eşikleri vb. buraya "geçici" olarak yazılır, gerçek ölçümle doğrulanınca kaldırılır.)
 - M3 `maxAbsYawDeg`, `maxAbsPitchDeg`, `maxAbsRollDeg`, `minEyeApertureRatio`, `minMeanLuma`, `minLaplacianVariance`: tümü `null`, eşik belirlenmedi.
 - M3 matris toleransları `1e-5`, `1e-3`, `1e-6`: yalnız sayısal tolerans, ölçüm eşiği değil; cihazda doğrulanmadı.
+- `Config.POINT_PICKER_MIN_ZOOM = 1.0`, `POINT_PICKER_MAX_ZOOM = 8.0`: yalnız işaretleme ekranı yakınlaştırma sınırı (arayüz), ölçüm eşiği değil; telefonda kullanılabilirliğe göre ayarlanmalı.
 
 ---
 
@@ -642,3 +647,16 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 - Kullanıcı 09:22'de çektiği fotoğrafta kırmızı 468 ve mavi 473 işaretlerinin ikisinin de iris merkezinde olduğunu telefonda gözle doğruladığını bildirdi. Fotoğraf depoya/sohbete eklenmedi; görsel dosya Codex tarafından incelenmedi.
 - Faz 3'te gerçek yüzde iris işaretlerinin görsel doğrulama kabulü kullanıcı bildirimiyle karşılandı. M3 kalite eşikleri hâlâ `null`; `UNDETERMINED` davranışı korunuyor, çünkü danışman onayı veya gerçek ölçüm hatası verisi yok.
 - Claude'un eşik değerlendirmesi alındı; bu oturumda yalnızca `PROGRESS.md` değişti. Kod, test, derleme ve telefona kurulum yapılmadı.
+
+### 2026-11-14 — Claude Sonnet 5.5 — Faz 4: M2 kalibrasyon + M4 kart ucu işaretleme (patch, depoya uygulanmadı)
+- Kapsam: yalnız Faz 4 (kart iki ucu, `mmPerPx = 85.60 / distancePx`) ve iki nokta işaretleme ekranı. PD/montaj yüksekliği (Faz 5/6) yok. Kod `AGENTS.md` §8 model istisnasına göre Claude Sonnet 5.5 tarafından yazıldı.
+- Eklenen: `measure/CardCalibration.kt`, `ui/calibration/ViewToImageTransform.kt`, `ui/calibration/CardCalibrationScreen.kt`, testler `CardCalibrationTest.kt` (10) ve `ViewToImageTransformTest.kt` (12). Değişen: `Config.kt` (`ID1_CARD_WIDTH_MM`, geçici zoom sınırları), `VerificationScreen.kt` ("Kartla kalibre et" düğmesi, sonuç satırı). Yeni bağımlılık yok, manifest değişmedi.
+- Test: yalnız bu saf dosyalar + 22 test Android SDK olmadan Kotlin 2.0.21 derleyicisi ve JUnit 4.13.2 ile çalıştırıldı: **OK (22 tests)**. `assembleDebug` / `testDebugUnitTest` (Gradle) ve Compose dosyalarının derlemesi bu ortamda çalıştırılamadı; Android Studio'da çalıştırılmalı.
+- Telefon doğrulaması: yapılmadı. Kullanıcı doğrulayana kadar M2 (kalibrasyon kısmı) ve M4 **Bitti değil**; Faz 4 kabulü (cetvelle 10 cm kontrolü) açık.
+
+### 2026-11-14 — Codex GPT-6 — Faz 4 patch entegrasyonu ve yerel doğrulama
+- Kullanıcının sağladığı faz4_kalibrasyon.patch git apply --check ile temiz bulundu ve uygulandı. Patch, yerel main ağacında 8 dosyayı değiştiriyor/ekliyor: kalibrasyon saf fonksiyonu, ekran-görüntü dönüşümü, Compose kart ucu seçimi, VerificationScreen bağlantısı, Config sabitleri ve 22 analitik test. Claude patch'in ZIP kopyası tabanlı olduğunu belirtti; patch yerel koda temiz uygulansa da GitHub main revizyonuyla aynı tabandan üretildiği doğrulanmadı.
+- Gradle ilk denemesi JAVA_HOME tanımlı olmadığından başarısız oldu. Android Studio JBR ve yerel Android SDK yalnızca komut sürecine tanımlanınca testDebugUnitTest: BUILD SUCCESSFUL; 73 test, 0 failure/error/skipped. assembleDebug: BUILD SUCCESSFUL (36 görev, 3 çalıştırıldı, 33 güncel). Claude'un kendi ortamındaki 22 test beyanı ayrıdır; 73 sonucu bu yerel Gradle çalıştırmasından alınmıştır.
+- ADB devices -l boş döndü; APK yükleme ve fiziksel telefon doğrulaması yapılmadı. M2/M4 ve Faz 4 Bitti değil. Kullanıcı testleri: kartın uzun kenarındaki iki ucu farklı zoom seviyelerinde işaretleme, letterbox alanına dokununca işaret oluşmaması, pan/zoom boyunca işaretin kart ucunda kalması ve cetvelle bilinen uzunluğu kontrol etme.
+- Claude'a gösterilecek açık noktalar: (1) VerificationScreen durumu remember ile tutuluyor; yön değişiminde Activity yeniden oluşturulunca fotoğraf/işaretler kayboluyor, M4'ün döndürme kabulü sağlanmış değil. (2) CardCalibration.calibrate aynı ImageSpace kimliğini doğruluyor fakat ImagePoint.isInsideImage kontrolü yapmıyor; mevcut picker dış dokunuşu engellese de saf API görüntü dışındaki koordinatları kabul edebilir. (3) Sonuç ekranındaki Kamera:ÖN/ARKA metninde iki nokta sonrası boşluk eksik. Claude kodu sessizce değiştirilmedi.
+- Sahte veri taraması eşleşmeleri yalnızca toDouble/toInt gibi toDo alt dizelerini içeriyor; sahte veri tespit edilmedi. git diff --check temiz olmalı; commit öncesi tekrar kontrol edilecek.

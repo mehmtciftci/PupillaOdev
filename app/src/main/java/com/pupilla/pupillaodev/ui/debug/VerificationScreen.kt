@@ -51,6 +51,8 @@ import com.pupilla.pupillaodev.camera.CameraFacing
 import com.pupilla.pupillaodev.camera.ImageLoadResult
 import com.pupilla.pupillaodev.camera.OrientedImage
 import com.pupilla.pupillaodev.camera.OrientedImageLoader
+import com.pupilla.pupillaodev.measure.CalibrationResult
+import com.pupilla.pupillaodev.ui.calibration.CardCalibrationScreen
 import com.pupilla.pupillaodev.vision.FaceLandmarkerRunner
 import com.pupilla.pupillaodev.vision.FaceQualityAnalyzer
 import com.pupilla.pupillaodev.vision.IrisDebugOverlay
@@ -107,6 +109,8 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     var state by remember { mutableStateOf<ScreenState>(ScreenState.Idle) }
     var observedMirror by remember { mutableStateOf(ObservedMirror.NOT_SET) }
     var observedEye by remember { mutableStateOf(ObservedEye468.NOT_SET) }
+    var calibrating by remember { mutableStateOf(false) }
+    var calibration by remember { mutableStateOf<CalibrationResult.Success?>(null) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -151,6 +155,8 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
 
         observedMirror = ObservedMirror.NOT_SET
         observedEye = ObservedEye468.NOT_SET
+        calibrating = false
+        calibration = null // a scale is valid only for the photo it was marked on
         state = ScreenState.Working
         captureFile.delete()
 
@@ -194,6 +200,18 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                 }
             }
         )
+    }
+
+    val readyForCalibration = state as? ScreenState.Ready
+    if (calibrating && readyForCalibration != null) {
+        // Full-screen: the zoomable photo must not sit inside the scrolling column below.
+        CardCalibrationScreen(
+            image = readyForCalibration.image,
+            onConfirmed = { calibration = it; calibrating = false },
+            onCancel = { calibrating = false },
+            modifier = modifier,
+        )
+        return
     }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -280,6 +298,8 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                     { observedEye = it },
                     isLandscape,
                     viewportMaxHeight,
+                    calibration?.takeIf { it.imageSpace === s.image.imageSpace },
+                    { calibrating = true },
                 )
             }
         }
@@ -295,6 +315,8 @@ private fun ReadyContent(
     onEye: (ObservedEye468) -> Unit,
     isLandscape: Boolean,
     viewportHeight: androidx.compose.ui.unit.Dp,
+    calibration: CalibrationResult.Success?,
+    onCalibrate: () -> Unit,
 ) {
     val image = s.image
     val orientation = image.sourceOrientation
@@ -321,13 +343,13 @@ private fun ReadyContent(
             Column(
                 modifier = Modifier.weight(0.62f).fillMaxHeight().verticalScroll(rememberScrollState())
             ) {
-                ReadyDetails(s, observedMirror, onMirror, observedEye, onEye)
+                ReadyDetails(s, observedMirror, onMirror, observedEye, onEye, calibration, onCalibrate)
             }
         }
     } else {
         IrisDebugOverlay(image = image, centers = centers)
         Spacer(Modifier.height(8.dp))
-        ReadyDetails(s, observedMirror, onMirror, observedEye, onEye)
+        ReadyDetails(s, observedMirror, onMirror, observedEye, onEye, calibration, onCalibrate)
     }
 }
 
@@ -338,11 +360,13 @@ private fun ReadyDetails(
     onMirror: (ObservedMirror) -> Unit,
     observedEye: ObservedEye468,
     onEye: (ObservedEye468) -> Unit,
+    calibration: CalibrationResult.Success?,
+    onCalibrate: () -> Unit,
 ) {
     val image = s.image
     val orientation = image.sourceOrientation
 
-    Text("Kamera: ${if (image.cameraFacing == CameraFacing.FRONT) "ÖN" else "ARKA"}")
+    Text("Kamera:${if (image.cameraFacing == CameraFacing.FRONT) "ÖN" else "ARKA"}")
     Text("Ekran dönüşü (çekim anı): ${s.displayRotationDegrees}°")
     Text("EXIF yönü: ${orientation.exifValue} (${orientation.name})")
     Text("includesMirror (EXIF'te ayna var mı): ${orientation.includesMirror}")
@@ -358,6 +382,19 @@ private fun ReadyDetails(
     }
 
     PoseQualityPanel(s.quality)
+
+    Spacer(Modifier.height(12.dp))
+    if (calibration == null) {
+        Text("Kalibrasyon: yapılmadı.")
+    } else {
+        Text("Kalibrasyon (kart): ${String.format(Locale.US, "%.5f", calibration.mmPerPx)} mm/piksel")
+        Text(
+            "Kart ucu 1: ${fmt(calibration.pointA.xPx)}, ${fmt(calibration.pointA.yPx)} px | " +
+                "uç 2: ${fmt(calibration.pointB.xPx)}, ${fmt(calibration.pointB.yPx)} px | " +
+                "mesafe: ${fmt(calibration.distancePx)} px"
+        )
+    }
+    Button(onClick = onCalibrate) { Text(if (calibration == null) "Kartla kalibre et" else "Kalibrasyonu yeniden yap") }
 
     Spacer(Modifier.height(12.dp))
     Text("Gözlemin: kâğıttaki R dik fotoğrafta nasıl görünüyor?")

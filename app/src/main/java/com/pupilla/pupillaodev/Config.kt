@@ -16,6 +16,16 @@ object Config {
      */
     const val DEBUG_OVERLAY_MAX_IMAGE_SIDE_PX = 2048
 
+    /** ISO/IEC 7810 ID-1 card width in mm (long edge); PROJECT_SPEC §2.3 primary calibration reference. */
+    const val ID1_CARD_WIDTH_MM = 85.60
+
+    /**
+     * GEÇİCİ, yalnızca arayüz: işaretleme ekranındaki yakınlaştırma sınırları (1.0 = tüm fotoğraf).
+     * Ölçüm sonucunu etkilemez; en yüksek değer telefonda kullanılabilirliğe göre ayarlanmalı.
+     */
+    const val POINT_PICKER_MIN_ZOOM = 1.0
+    const val POINT_PICKER_MAX_ZOOM = 8.0
+
     /**
      * GEÇİCİ, GERÇEK ÖLÇÜMLE AYARLANMALI. Hiçbir eşik için kaynak/ölçüm yok, bu yüzden hepsi null:
      * herhangi biri null iken kalite kapısı ACCEPTED vermez, UNDETERMINED verir.
