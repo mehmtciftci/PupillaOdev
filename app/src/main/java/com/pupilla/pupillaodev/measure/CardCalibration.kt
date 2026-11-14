@@ -11,6 +11,8 @@ enum class CalibrationError(val messageTr: String) {
     OUTSIDE_IMAGE("Kart ucu fotoğrafın dışında; noktaları fotoğraf içinde işaretleyin."),
     COINCIDENT_POINTS("İki nokta aynı yerde; kartın iki farklı ucunu işaretleyin."),
     INVALID_DISTANCE("Nokta mesafesi geçersiz; ölçek hesaplanamadı."),
+    DEGENERATE_QUAD("Dört köşe geçerli bir dörtgen oluşturmuyor."),
+    ASPECT_MISMATCH("Dörtgen kart oranına (85,60 × 53,98 mm) uymuyor; köşeleri kontrol edin."),
 }
 
 sealed interface CalibrationResult {
@@ -20,6 +22,7 @@ sealed interface CalibrationResult {
      * @property cardWidthMm real-world distance the two points represent, in millimetres.
      * @property pointA first card-edge point (same image space as [pointB]).
      * @property pointB second card-edge point.
+     * @property quad the four card corners this scale came from, or null for a two-point calibration.
      */
     data class Success(
         val mmPerPx: Double,
@@ -27,6 +30,7 @@ sealed interface CalibrationResult {
         val cardWidthMm: Double,
         val pointA: ImagePoint,
         val pointB: ImagePoint,
+        val quad: CardQuad? = null,
     ) : CalibrationResult {
         /** The oriented image whose pixel space this scale is valid for. */
         val imageSpace: ImageSpace get() = pointA.imageSpace
