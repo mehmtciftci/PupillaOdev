@@ -14,10 +14,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,6 +44,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.pupilla.pupillaodev.Config
@@ -49,10 +55,15 @@ import com.pupilla.pupillaodev.vision.ImagePoint
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Order and wording of the two card-edge points; supplied from outside the picker (M4). */
-private val CARD_POINT_PROMPTS = listOf(
-    "1/2: Kartın uzun (85,60 mm) kenarının SOL ucuna dokunun.",
-    "2/2: Aynı kenarın SAĞ ucuna dokunun.",
+/** Points 1-2 calibrate on the card; points 3-4 are an optional independent length check (Faz 4 acceptance). */
+private const val CALIBRATION_POINT_COUNT = 2
+
+/** Order and wording of the points; supplied from outside the picker (M4). */
+private val POINT_PROMPTS = listOf(
+    "1/4: Kartın uzun (85,60 mm) kenarının SOL ucuna dokunun.",
+    "2/4: Aynı kenarın SAĞ ucuna dokunun.",
+    "3/4 (isteğe bağlı doğrulama): Uzunluğunu bildiğiniz bir çizginin (ör. cetvelde 100 mm) BİR ucuna dokunun.",
+    "4/4: Aynı çizginin DİĞER ucuna dokunun.",
 )
 
 private val TURKISH = Locale.forLanguageTag("tr-TR")
@@ -71,15 +82,26 @@ fun CardCalibrationScreen(
     BackHandler(onBack = onCancel)
     val points = remember(image) { mutableStateListOf<ImagePoint>() }
     var notice by remember(image) { mutableStateOf<String?>(null) }
+    var knownLengthText by remember(image) { mutableStateOf("") }
     val result: CalibrationResult? =
-        if (points.size == CARD_POINT_PROMPTS.size) CardCalibration.calibrate(points[0], points[1]) else null
+        if (points.size >= CALIBRATION_POINT_COUNT) CardCalibration.calibrate(points[0], points[1]) else null
+    val calibration = result as? CalibrationResult.Success
+    val lengthMm: Double? =
+        if (calibration != null && points.size == POINT_PROMPTS.size) {
+            CardCalibration.measureLengthMm(points[2], points[3], calibration)
+        } else null
+    val knownLengthMm: Double? =
+        knownLengthText.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+    val instruction = when {
+        points.size < CALIBRATION_POINT_COUNT -> POINT_PROMPTS[points.size]
+        calibration == null -> "Kalibrasyon geçerli değil; “Son noktayı geri al” ile düzeltin."
+        points.size < POINT_PROMPTS.size -> POINT_PROMPTS[points.size]
+        else -> "Dört nokta seçildi."
+    }
 
     Column(modifier.safeDrawingPadding().padding(12.dp)) {
         Text("Kart kalibrasyonu")
-        Text(
-            if (points.size < CARD_POINT_PROMPTS.size) CARD_POINT_PROMPTS[points.size]
-            else "İki nokta seçildi."
-        )
+        Text(instruction)
         Text("İki parmakla sıkıştırarak yakınlaştırın, tek parmakla sürükleyerek kaydırın; kart ucunu yakınlaştırıp dokunun.")
         notice?.let { Text(it) }
         Spacer(Modifier.height(8.dp))
@@ -89,11 +111,13 @@ fun CardCalibrationScreen(
                 image = image,
                 points = points,
                 onPointTapped = { p ->
-                    if (points.size < CARD_POINT_PROMPTS.size) {
+                    if (points.size >= POINT_PROMPTS.size) {
+                        notice = "Dört nokta seçili; değiştirmek için “Son noktayı geri al” veya “Sıfırla” kullanın."
+                    } else if (points.size >= CALIBRATION_POINT_COUNT && calibration == null) {
+                        notice = "Önce geçerli bir kalibrasyon gerekir; “Son noktayı geri al” ile düzeltin."
+                    } else {
                         points.add(p)
                         notice = null
-                    } else {
-                        notice = "İki nokta seçili; değiştirmek için “Son noktayı geri al” veya “Sıfırla” kullanın."
                     }
                 },
                 onTapOutsideImage = { notice = "Dokunuş fotoğrafın dışında kaldı; nokta eklenmedi." },
@@ -102,16 +126,39 @@ fun CardCalibrationScreen(
         }
 
         Spacer(Modifier.height(8.dp))
-        points.forEachIndexed { i, p ->
-            Text("Nokta ${i + 1}: ${fmt(p.xPx, 1)}, ${fmt(p.yPx, 1)} piksel")
-        }
-        when (result) {
-            is CalibrationResult.Success -> {
-                Text("Kart genişliği (fotoğrafta): ${fmt(result.distancePx, 1)} piksel = ${fmt(result.cardWidthMm, 2)} mm")
-                Text("Ölçek: ${fmt(result.mmPerPx, 5)} mm/piksel")
+        Column(Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
+            points.forEachIndexed { i, p ->
+                Text("Nokta ${i + 1}: ${fmt(p.xPx, 1)}, ${fmt(p.yPx, 1)} piksel")
             }
-            is CalibrationResult.Failure -> Text("Kalibrasyon yapılamadı: ${result.error.messageTr}")
-            null -> Unit
+            when (result) {
+                is CalibrationResult.Success -> {
+                    Text("Kart genişliği (fotoğrafta): ${fmt(result.distancePx, 1)} piksel = ${fmt(result.cardWidthMm, 2)} mm")
+                    Text("Ölçek: ${fmt(result.mmPerPx, 5)} mm/piksel")
+                }
+                is CalibrationResult.Failure -> Text("Kalibrasyon yapılamadı: ${result.error.messageTr}")
+                null -> Unit
+            }
+            if (points.size == POINT_PROMPTS.size) {
+                if (lengthMm == null) {
+                    Text("Doğrulama uzunluğu hesaplanamadı (aynı nokta veya fotoğraf dışı).")
+                } else {
+                    Text("Bağımsız ölçülen uzunluk: ${fmt(lengthMm, 2)} mm")
+                    OutlinedTextField(
+                        value = knownLengthText,
+                        onValueChange = { knownLengthText = it },
+                        label = { Text("Bilinen gerçek uzunluk (mm)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
+                    if (knownLengthMm != null) {
+                        val diffMm = lengthMm - knownLengthMm
+                        Text(
+                            "Fark (ölçülen − bilinen): ${fmt(diffMm, 2)} mm " +
+                                "(%${fmt(diffMm / knownLengthMm * 100.0, 2)}); bu değeri PROGRESS.md'ye elle yazın."
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -128,8 +175,8 @@ fun CardCalibrationScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onCancel) { Text("Vazgeç") }
             Button(
-                enabled = result is CalibrationResult.Success,
-                onClick = { (result as? CalibrationResult.Success)?.let(onConfirmed) },
+                enabled = calibration != null,
+                onClick = { calibration?.let(onConfirmed) },
             ) { Text("Kalibrasyonu onayla") }
         }
     }
@@ -242,8 +289,11 @@ fun ImagePointPicker(
         }
 
         val centres = points.map { p -> t.imageToView(p).let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) } }
-        if (centres.size == 2) {
+        if (centres.size >= 2) {
             drawLine(Color(0xFFFFEB3B), centres[0], centres[1], strokeWidth = 1f * density)
+        }
+        if (centres.size >= 4) {
+            drawLine(Color(0xFF00E5FF), centres[2], centres[3], strokeWidth = 1f * density)
         }
         val arm = 16f * density
         val gap = 3f * density
