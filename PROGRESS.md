@@ -1,5 +1,5 @@
-Warning: truncated output (original token count: 36280)
-Total output lines: 817
+Warning: truncated output (original token count: 36541)
+Total output lines: 822
 
 # PROGRESS.md — Devir Günlüğü
 
@@ -13,7 +13,7 @@ Total output lines: 817
 - **Aktif faz:** Faz 4 (Kalibrasyon) — devam ediyor; kullanıcı isteğiyle OpenCV otomatik kart algılama etkin sürümden çıkarıldı. Manuel kart işaretleme geri yüklendi; M2/M4 doğrulaması açık
 - **Kod var mı?** Evet. Kotlin + Compose iskeleti, M1 EXIF/koordinat yardımcıları, CameraX çekim akışı, MediaPipe Face Landmarker ve doğrulama ekranı mevcut. Fotoğraflar uygulama önbelleğinde geçici kullanılıyor.
 - **M1–M5 yazıldı mı?** M1 ve M3 kodları mevcut; M3 eşik seçimi hâlâ açık. Etkin depoda M2 kalibrasyon ve M4 manuel işaretleme Claude Sonnet 5.5'tan. Otomatik kart algılama aynı modelden alınmıştı, ancak kullanıcı testinde başarısız olduğu için etkin sürümden çıkarılıp yerel yedek dalında korundu. Geri yüklenen manuel sürümde 76 test geçti, derleme/telefon kurulumu başarılı. M2 PD/yükseklik ve M5 henüz yok.
-- **Son güncelleme:** 2026-11-15 01:34 (devir belgeleri ve GitHub senkronizasyonu)
+- **Son güncelleme:** 2026-11-15 01:37 (GitHub dosya karşılaştırması tamamlandı)
 - **Genel özet:** Faz 0–3 uygulama kabul maddeleri karşılandı; M3 kalite eşikleri ve M3 telefon eksen doğrulaması ayrı olarak açık. Otomatik kart algılama kullanıcı isteğiyle etkin sürümden çıkarıldı ve yedek dalında korunuyor. Manuel sürümde 76 test geçti, derleme başarılı ve telefona kuruldu. Kalibrasyon ekranından dönünce M1 iris işaretleri geri göründü. Kart kısa kenarı için 54,02 (+0,04), 54,32 (+0,34) ve 54,69 (+0,71) mm ölçümleri bildirildi; kabul toleransı belirlenmedi. Zoom/pan sırasında noktalar kartta kaldı. Landscape'te fotoğraf kayboluyor; 20:53 portrait ekranında fotoğraf ve köşeler geri geldi, nokta koordinatları yataydakiyle aynı kaldı. Yatay görünüm M4 testi başarısız ve açık; Faz 4/M2/M4 Bitti değil.
 
 ## SONRAKİ YZ BURADAN DEVAM ETSİN
@@ -350,13 +350,7 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 - Yarım kalanlar: Faz 0'dan devam; GitHub Private remote ve boş uygulamanın telefonda açılması.
 - Kararlar / Açık sorular / Sorunlar: Kritik modül politikası karar günlüğüne eklendi. `KRITIK_MODULLER.md`'ye dokunulmadı.
 
-### 2026-11-14 03:52 — Codex masaüst…6280 tokens truncated…e her kamerada R+EXIF testi yapılmadı.
-- Kararlar / Açık sorular / sorunlar: `includesMirror` sadece EXIF transform özelliğidir; gerçek bitmap handedness'i değildir. Seçili CameraX API'sinde ön kayıt aynasını kapat ve her kamera için R yönü + EXIF değerini kaydet. EXIF aynası pikselde uygulanmış olabileceğinden bunu dosya etiketi tek başına çözemez. UI/CameraX çağrı yeri henüz yok.
-- Commit: Bu kod ve kayıt WIP commit'ine alınacak; push yapılmadı.
-
-### 2026-11-14 05:31 — Codex GPT-6 — Zorunlu handedness girdisi ve telefon sentetik testleri
-- Yapılanlar: `imageIsMirrored` parametresi için sessiz varsayılan kaldırıldı; testlerde her çağrı `true`/`false` değerini açık geçiriyor. Önemli uyarı KDoc'a eklendi: bu değer gerçek bitmap yönünü belirtir, `includesMirror` tek başına bunun kaynağı değildir.
-- Derleme/test sonucu: `gradlew.bat testDebugUnitTest`: **BUILD SUCCESSFUL**, `ExifOrientationTest` 8 ve `LandmarkMapperTest` 12; toplam **20/20 geçti, 0 hata**. `gradlew.bat assembleDebug`: **BUILD SUCCESSFUL**. `gradlew.bat compileDebugAndroidTestKotlin`: **BUILD SUCCESSFUL**. Xiaomi 22101316G'ye iki test APK'sı ADB ile kuruldu: ikisi de `Success`; AndroidJUnitRunner `OrientationPixelPlacementTest` 1 ve `OrientedImageLoaderInstrumentedTest` 3 çalıştırdı: **OK (4 tests)**.
+### 2026-11-14 03:52 — Codex masa…6541 tokens truncated…bat assembleDebug`: **BUILD SUCCESSFUL**. `gradlew.bat compileDebugAndroidTestKotlin`: **BUILD SUCCESSFUL**. Xiaomi 22101316G'ye iki test APK'sı ADB ile kuruldu: ikisi de `Success`; AndroidJUnitRunner `OrientationPixelPlacementTest` 1 ve `OrientedImageLoaderInstrumentedTest` 3 çalıştırdı: **OK (4 tests)**.
 - Telefonda doğrulama: Sentetik test APK'ları gerçek Xiaomi cihazında geçti. Gerçek yüz fotoğrafı, ön/arka kamera R testi, EXIF değeri ve 468/473 göz ataması yapılmadı; uygulamada kamera/debug ekranı yok.
 - Kararlar / açık sorular / sorunlar: Eski kaynaklardaki 468/473 sol-sağ adlandırması kesin karar sayılmıyor. Google'ın kaynak adları ile farklı örnek/yorumlar ve ayna giriş etkisi karışabileceğinden `eyeOfIndex468` null kalır; kişi gözlemlerinden sonra doldurulabilir. Kamera/Face Landmarker akışı çağrıyı her zaman explicit handedness ile yapmalı.
 - Commit: Kod, testler ve bu kayıt WIP commit'iyle kaydedilecek; push yapılmadı.
@@ -658,3 +652,8 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 - Otomatik kart algılama kullanıcı testi başarısız olduğundan etkin main'e alınmadı. OpenCV 4.9.0 ve otomatik köşe kaynak/testleri, `backup/faz4-otomatik-kart-87f56b8` adlı ayrı **uzak** dalına aktarıldı. Main etkin sürümü manuel kalibrasyondur.
 - Commit öncesi ve aktarım öncesi Git durumunda kullanıcı görüntüsü, CSV/dışa aktarım, PDF, APK/AAB veya kişisel veri dosyası görülmedi; `.gitignore` korundu. Proje kodu değişmedi; bu belge denetimi için yeni derleme/test çalıştırılmadı. En son etkin manuel sürüm doğrulaması: `testDebugUnitTest` 76/76 geçti, `assembleDebug` başarılı, APK telefona kuruldu. Otomatik yedek sürümün eski sonucu: 92/92 test ve derleme başarılı; cihazda kartı en az dört denemede otomatik bulamadı.
 - Devir: uygulamayı portre yönünde kullan. Bir sonraki kod işi landscape fotoğraf kaybı için M4 düzeltmesidir; `AGENTS.md` §8 gereği Claude Sonnet 5.5'tan kod/test/varsayım/telefon doğrulama adımları alınmadan Codex kod yazmamalı. M2 ve M4 ile Faz 4, kullanıcı/danışman kabul kriterleri ve telefon kontrolleri tamamlanana kadar **Bitti değil**.
+
+### 2026-11-15 01:37 — Codex GPT-6 — GitHub ana dalı tam dosya karşılaştırması
+- Yerel `main` ile GitHub `main` içindeki 50 izlenen metin dosyası karşılaştırıldı. İlk karşılaştırmada yalnız `app/src/main/AndroidManifest.xml` farklı çıktı: yerel manifestte ekran yön değişikliklerini Activity'ye ileten `configChanges` listesi vardı, uzak manifestte yoktu. Yerel dosyanın içeriği GitHub main'e aktarıldı; CAMERA izni kaldı, INTERNET izni eklenmedi.
+- Değişiklik GitHub entegrasyonuyla yapıldı; yerel çalışma ağacındaki manifest değiştirilmedi. Bir önceki 01:34 devir kaydı da GitHub main ve otomatik algılama backup dalına yansıtıldı. Son doğrulamada tüm 50 metin dosyası main ile yerel içerik olarak aynı; M1 yedeğinin kod/test dosyaları backup dalında mevcut.
+- Kullanıcı fotoğrafı/CSV/veri commit edilmedi. Kodun yerelde değişmemesi nedeniyle bu karşılaştırma için derleme/test çalıştırılmadı. Yerel Git çalışma ağacı bu görev sonunda temiz olmalı.
