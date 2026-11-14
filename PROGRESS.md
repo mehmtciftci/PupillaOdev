@@ -1,0 +1,501 @@
+# PROGRESS.md — Devir Günlüğü
+
+> Her YZ oturumu bu dosyayı **başta okur**, **görev bitince ve oturum sonunda günceller**.
+> "Günlük" bölümü yalnızca eklenir, eski girdiler silinmez.
+> Kurallar: `AGENTS.md`. Proje tanımı: `PROJECT_SPEC.md`.
+
+---
+
+## ŞU ANKİ DURUM
+- **Aktif faz:** Faz 3 (Yüz/iris tespiti) — devam ediyor; Faz 2 yatay kamera ve sonuç düzeni kullanıcı tarafından doğrulandı
+- **Kod var mı?** Evet. Kotlin + Compose iskeleti, M1 EXIF/koordinat yardımcıları, CameraX çekim akışı, MediaPipe Face Landmarker ve geçici doğrulama ekranı mevcut. Yalnızca uygulama önbelleğinde geçici fotoğraf kullanılıyor.
+- **M1–M5 yazıldı mı?** M1'in ilk uygulaması Codex GPT-6 tarafından yazıldı; Claude Sonnet 5.5 incelemesinden sonra seçilen düzeltmeler Codex tarafından eklendi. Birim testleri geçti; kullanıcı 468=sağ, 473=sol eşlemesini ve bu telefonda ön/arka kamera dikey/yatay kayıt yönlerini doğruladı. M2–M5 kodu yok.
+- **Son güncelleme:** 2026-11-14 07:02 (Codex masaüstü)
+- **Genel özet:** Faz 0–2 tamamlandı. Faz 3 gerçek yüz denemesi: arka kamera, 0° ekran dönüşü, EXIF 1 NORMAL, `includesMirror=false`; 07:02 cache fotoğrafında yüz bulundu, 468 ve 473 noktaları üretildi ve ikisi görüntü içinde. Ekran görüntüsünde noktalar iris alanlarının ortasına yakın görünüyor; kullanıcının net görsel teyidi bekleniyor. M3 (poz yaw/pitch/roll ve kalite kapıları) için Claude Sonnet 5.5'e devir gerekiyor; kodu burada yazılmadı. M2/M4/M5 yok.
+
+## SONRAKİ YZ BURADAN DEVAM ETSİN
+- Faz 2 tamamlandı. Faz 3'te 07:02'de yeni arka kamera yüz karesi üretildi; MediaPipe yüzü buldu, 468/473 noktaları çıktı ve ikisi de görüntü içinde. Ekran saati 07:02, ADB 07:02:52, cache dosyası 07:02. Kullanıcıdan kırmızı/mavi noktaların iris merkezine oturduğuna dair görsel teyit bekleniyor; kare uygulama cache'inde kaldı, dosyası repoya/sohbete alınmadı. Bir sonraki kritik iş M3: `FaceLandmarkerRunner` dönüşüm matrislerini şu an almayı istiyor ama `LandmarkRunResult` içinde taşımıyor; `Config.kt`'de poz/kalite eşiği yok. `AGENTS.md` §8 uyarınca Claude Sonnet 5.5'e devret; M3 kodunu yazma. İlk olarak kullanıcıya M3 görev promptunu ver.
+- `ImageCapture.Metadata.isReversedHorizontal=false` resmi CameraX API'sinde kaydedilen yön/ayna metaverisini tanımlar; bu gerçek piksellerin aynasız olduğunu kanıtlamaz. Ekrandaki `includesMirror` EXIF dönüşüm bilgisidir; `R` testinin gözlemi esas alınır. Bu seçimler `IrisEyeAssignment`'a bağlanmaz ve `eyeOfIndex468` null kalır.
+- Gerçek cihaz protokolü: Her kamera ve telefon yönelimi için EXIF değeri, `includesMirror`, "R"'nin doğru okunup okunmadığı ve 468'in hangi gözde olduğu sonuç tablosuna yazılsın; fotoğraf saklanmasın. Sağ gözü kapatmak yerine sağ yanağa renkli işaret veya "SAĞ" kartı koy, işaretin hangi iriste göründüğünü kontrol et; hafif eğik başla tekrar et. Ön/arka kamera ve yatay/dikey yönleri ayrı dene. Gerçek sonuç doğrulanmadan kalıcı handedness tablosu/sağ-sol ataması oluşturma.
+- Kamera/yön R matrisi (ön/arka × dikey/yatay) kullanıcı gözlemiyle tamamlandı; hepsinde kaydedilmiş R doğru yönde ve UI seçili. Faz 3 için sıradaki cihaz adımı: gerçek yüz çekiminde kırmızı 468 ve mavi 473 noktalarının iris merkezlerine yerleştiğini kontrol et; kullanıcı daha önce 468=özne sağı, 473=özne solu olduğunu teyit etti. Fotoğrafları depoya/sohbete ekleme.
+- M2–M5 için `AGENTS.md` §8 ve `KRITIK_MODULLER.md` devir kuralı geçerlidir. M1 yazımına ilişkin bu oturumluk kullanıcı istisnasını diğer modüllere genelleme.
+- **İlk kontrol komutu:** `git status --short; git log --oneline -10`
+- **Dikkat:** Son M1 doğrulaması: 18 JVM testi, telefonda 4 sentetik Android enstrümantasyon testi, `assembleDebug` ve `compileDebugAndroidTestKotlin` başarılı. `connectedDebugAndroidTest` Gradle kurulum aşamasında telefondaki `INSTALL_GRANT_RUNTIME_PERMISSIONS` yetkisi nedeniyle çalışmadı; APK'lar ADB ile kurulup aynı AndroidJUnitRunner doğrudan çalıştırıldığında `OK (4 tests)` alındı. Sentetik test, kullanıcının gerçek yüz/kamera göz teyidi değildir. M1 hâlâ gerçek fotoğraf akışına bağlı değil. Kullanıcı yazılım uzmanı olmayabilir; adımları tek tek anlat.
+
+---
+
+## FAZ TABLOSU
+
+| Faz | Konu | Durum | Not |
+|---|---|---|---|
+| 0 | Ortam | Bitti | Studio/JDK/SDK hazır; minSdk 26 Compose uygulaması telefonda açıldı ve kullanıcı teyit etti |
+| 1 | İskelet | Bitti | Altı paket dizini ve Config eklendi; assembleDebug başarılı, Xiaomi telefonda uygulama açıldı |
+| 2 | Kamera ve fotoğraf yakalama | Bitti | Ön/arka dikey/yatay yön testleri geçti; yatay önizleme ile sonuç fotoğrafı/seçim paneli kullanıcı telefonunda doğrulandı |
+| 3 | Yüz/iris tespiti | Devam ediyor | MediaPipe akışı mevcut; gerçek yüzde iris merkezlerinin göz ortasına yerleşmesi kabulü kontrol edilecek |
+| 4 | Kalibrasyon | Başlanmadı | |
+| 5 | Pupilla mesafesi | Başlanmadı | |
+| 6 | Montaj yüksekliği | Başlanmadı | |
+| 7 | Arayüz | Başlanmadı | |
+| 8 | Referans ölçüm ve kayıt | Başlanmadı | |
+| 9 | İstatistik | Başlanmadı | |
+| 10 | Gizlilik ve etik | Başlanmadı | |
+| 11 | Saha çalışması ve teslim | Başlanmadı | Kullanıcının işi (gerçek veri) |
+
+Durum değerleri: Başlanmadı / Devam ediyor / Bitti (kabul kriteri doğrulandı) / Bloke
+
+---
+
+## ORTAM (Faz 0'da doldurulacak)
+- İşletim sistemi: Windows 11 Pro (10.0.26300)
+- Android Studio sürümü: Rabbit 2 / 2026.2.2 Patch 1 (IDE güncelleyicisi çalıştırılıp yeniden başlatıldı; build `AI-262.10968.63.2622.16730706`)
+- JDK: Android Studio dahili JBR, OpenJDK 25.0.4 (`C:\Program Files\Android\Android Studio\jbr`); `java` sistem PATH'te yok
+- Gradle Wrapper: 9.6.0
+- Android Gradle Plugin (AGP): 9.5.0
+- Kotlin: AGP built-in Kotlin; Compose Compiler Gradle plugin 2.4.21
+- Android SDK: `android-36` compile/target platformu, minSdk 26; Build Tools 35.0.0 / 36.0.0 mevcut; Android Emulator 37.2.13 ve Android 37 Google Play x86_64 sistem görüntüsü kuruldu
+- ADB: 37.0.1-15733141; Xiaomi 22101316G `device` durumunda bağlı
+- Test telefonu (marka/model/Android sürümü): Xiaomi 22101316G / Android 12
+- Jetpack Compose BOM: 2026.04.01 (Compose UI/Foundation 1.11.0; Material3 1.4.0)
+- Activity Compose: 1.13.0; AndroidX ExifInterface: 1.4.2; JUnit: 4.13.2; AndroidX Test Ext JUnit: 1.3.0; AndroidX Test Runner: 1.7.0; CameraX core/camera2/lifecycle/view: 1.6.2; MediaPipe Tasks Vision: 1.2.3
+- Face Landmarker asset: Google resmi `face_landmarker/float16/1/face_landmarker.task`, SHA-256 `64184E229B263107BC2B804C6625DB1341FF2BB731874B0BCC2FE6544E0BC9FF` (2026-11-14 indirildi; dosya 3,758,596 bayt)
+- Git: 2.56.0.windows.4; yerel dal `main`; `origin` = `https://github.com/mehmtciftci/PupillaOdev.git` (Private); belge commitleri `1a2dac9`, `99a0b78`; PDF ignore/Faz 0 onayı `2a48e72`; Faz 0 uygulama `0653d1c`; Faz 1 iskeleti `f5f192c` (push edilmedi); `.gitignore` korundu
+
+---
+
+## KARAR GÜNLÜĞÜ
+| Tarih | Karar | Gerekçe |
+|---|---|---|
+| 2026-11-14 | Platform: Android (Kotlin, Compose, CameraX) | Kullanıcının test telefonu Android |
+| 2026-11-14 | Yüz/iris tespiti: MediaPipe Face Landmarker | Cihazda çalışır, iris noktaları dahil, ücretsiz |
+| 2026-11-14 | Kalibrasyon: kredi kartı (birincil), iris çapı (yedek) | Piksel→mm için gerçek referans gerekir |
+| 2026-11-14 | Çerçeve alt kenarı v1'de kullanıcı tarafından dokunarak işaretlenir | Otomatik çerçeve tespiti kapsam dışı |
+| 2026-11-14 | Veri yalnızca cihazda, INTERNET izni yok, anonim katılımcı kodu | Etik/gizlilik |
+| 2026-11-14 | Uygulamada sahte veri yok; Faz 11 verisini kullanıcı toplar | Ödev gereksinimi |
+| 2026-11-14 | Sürüm kontrolü: Git + GitHub **Private** depo; katılımcı verisi ve fotoğrafları asla commit edilmez | Yedek, YZ devri kolaylığı, kişisel veri koruma |
+| 2026-11-14 | Giriş dosyası `AI.md` (kullanıcı `CLAUDE.md`'yi yeniden adlandırdı); ilk mesaj: "AI.md dosyasını oku ve içinde yazan talimatları sırayla uygula" | Hangi YZ kullanılırsa kullanılsın tek giriş noktası |
+| 2026-11-14 | Faz 2 kamera uygulamasına geçmeden M1 koordinat boru hattı Claude Sonnet 5.5 tarafından yazılmalı; EXIF yönü ve ön kamera aynası kamera/vision entegrasyonunun ön koşuludur | `AGENTS.md` §8 ile `PROJECT_SPEC.md` Faz 2; M1 sınırında Codex kod yazmaz |
+| 2026-11-14 | M1–M5 sessiz hata riski yüksek kritik modüllerdir; Claude Sonnet 5.5 veya üstü Claude'a yazdırılır (bu model istisnası dışında) | Koordinat, geometri, poz, dokunmatik koordinat dönüşümü ve istatistik hataları makul görünen yanlış ölçüm üretebilir; kod/test/varsayım/telefon doğrulama kaydı zorunlu |
+| 2026-11-14 | Kullanıcı bu oturumda M1 kodunu Codex GPT-6'nın yazmasını, ardından kendisinin teyit ettirmesini istedi; istisna yalnız M1 ve bu görev için geçerlidir | Kullanıcının son talimatı; M2–M5 için `AGENTS.md` §8 kuralı değişmedi |
+| 2026-11-14 | Kaydedilmiş fotoğrafa EXIF yönü uygulanır; ön kamera seçildi diye ayrıca yatay ayna uygulanmaz; göz ataması gerçek görüntü doğrulamasına kadar belirsiz kalır | CameraX önizleme aynası ile kayıtlı görüntü ayrıdır; Android resmi CameraX yönlendirme dokümanı: https://developer.android.com/media/camera/camerax/orientation-rotation ; iris indeksleri/sağ-sol isimlendirmesi gerçek fotoğrafta görsel olarak teyit edilecek |
+| 2026-11-14 | EXIF dönüşüm tablosu tek afin matristen üretilir; matematiksel testler ve Android `Matrix` aynı katsayıları kullanır | Claude taslağındaki ortak dönüşüm kaynağı, ilk sürümdeki iki ayrı tablonun ayrışma riskini giderir |
+| 2026-11-14 | Büyük görseli küçültmek yerine tam çözünürlükte yükle; bellek yetmezse ölçüm yapma | Claude taslağındaki 16 MP eşiği geçici ve telefonda doğrulanmamış; örnekleme iris tespit hassasiyetini azaltabilir |
+| 2026-11-14 | Büyük görsel sınırı yalnızca debug overlay'in görüntüleme kopyasına uygulanır; ölçüm bitmap'i tam çözünürlükte kalır. 2048 px geçici ve cihazda doğrulanmamış | GPU doku sınırını aşma olasılığını azaltmak için Claude incelemesi; `Config.DEBUG_OVERLAY_MAX_IMAGE_SIDE_PX` yalnızca çizim içindir |
+| 2026-11-14 | Ön kamera aynası yalnızca `CameraFacing` değerinden çıkarılmaz; yükleyici kaydedilmiş dosyanın EXIF yönünü uygular. Capture akışında ayna davranışı kullanılan CameraX API'sinde açıkça seçilmeli ve telefonda doğrulanmalı | CameraX `CameraController.takePicture` varsayılanı ön kamera kaydını preview'e göre aynalayabilir; `ImageCapture.Metadata.isReversedHorizontal` kayıt metadata'sını ifade eder. Resmi kaynaklar: https://developer.android.com/reference/androidx/camera/view/CameraController ; https://developer.android.com/reference/androidx/camera/core/ImageCapture.Metadata ; https://developer.android.com/reference/androidx/camera/core/ImageCapture.OutputFileOptions ; https://developer.android.com/media/camera/camerax/configuration |
+| 2026-11-14 | `ImageSpace` yalnızca çalışma zamanı kimliğidir; kayıt aşamasında nokta `(xPx, yPx, width, height)` olarak saklanmalı, yüklemede boyut eşleşmesi doğrulanıp yeni görüntü alanına bağlanmalı | Claude Sonnet 5.5 incelemesindeki kalıcılaştırma riski; kayıt henüz uygulanmadı |
+| 2026-11-14 | **Önceki ayna kararı daraltıldı:** mevcut kodda aynalama yok; çekim kodunda da kullanıcı talimatıyla şimdilik ayna ayarı veya `Metadata.isReversedHorizontal` kullanılmayacak. Kamera sınıfı/sürümü seçilince yalnız o API'nin belgelenmiş kayıt davranışı ayrıca kontrol edilecek; `CameraController` sonucu genel CameraX/ImageCapture davranışı diye yazılmayacak | Resmi `CameraController.takePicture` belgesi varsayılan ön kamera dosyasının preview ile eşlendiğini açıkça söylüyor; bu hüküm yalnız Controller API'si için. `Preview.Builder.setMirrorMode` ayrı Preview davranışıdır ve API 32 ve altında no-op. Düz `ImageCapture` için varsayılan kayıt aynalaması bu incelemede teyit edilmedi. Kaynaklar: https://developer.android.com/reference/androidx/camera/view/CameraController ; https://developer.android.com/reference/androidx/camera/core/Preview.Builder ; https://developer.android.com/reference/androidx/camera/core/ImageCapture |
+| 2026-11-14 | **Ayna politikası güncellendi:** ölçüm fotoğrafı aynasız olmalı; seçilecek CameraX API/sürümünde ön kamera kaydını aynasız yapan resmi ayar bulunup uygulanmalı. EXIF dönüşümünün determinantı negatifse `includesMirror=true` olur ve (yalnızca aynasız fotoğrafta doğrulanmış) 468→özne gözü ataması aynalı girdi için terslenir | Kullanıcının Claude Sonnet 5.5 yanıtı. CameraController için resmi belge ön kamerada varsayılan kayıt aynasını söylüyor; düz ImageCapture sürüm/API davranışı ayrıca araştırılacak. MediaPipe resmi yüz landmark bağlantıları 468'i sol iris, 473'ü sağ iris olarak adlandırıyor; resmi görev belgesi aynalı girdinin subject-relative *Left/*Right blendshape sonuçlarını ters çevirdiğini belirtiyor. İris indeks/parite davranışı için çıkarım telefonda doğrulanmalı. Kaynaklar: https://developer.android.com/reference/androidx/camera/view/CameraController ; https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker ; https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/tasks/web/vision/face_landmarker/face_landmarks_connections.ts |
+| 2026-11-14 | **Handedness kararı daraltıldı:** `includesMirror` yalnızca EXIF affine dönüşümünün yansıtma içerdiğini söyler; ham pikselin gerçek-world aynalı olup olmadığını tek başına kanıtlamaz. Sağ/sol atamasında `imageIsMirrored` zorunlu argümandır, varsayılanı yoktur; gerçek kayıt/R testiyle belirlenir. `eyeOfIndex468` telefondaki gözlem gelene kadar null kalır. | Kullanıcının Claude Sonnet 5.5 incelemesi. EXIF dönüşümü ile ham kamera verisinin handedness'i farklı şeyler olabilir; CameraX'in seçili sürüm/API çıktısı ve gerçek dosya incelenmeli. `imageIsMirrored` doğrudan `includesMirror`'dan türetilmeyecek. Her kamera için EXIF/R sonucu kaydedilecek. Landmark indeks adları kaynaklarda farklı yorumlanabileceği için isimlendirme sabitlenmeyecek. |
+| 2026-11-14 | Faz 2 Gradle bağımlılıkları sabitlendi: CameraX core/camera2/lifecycle/view **1.6.2**, MediaPipe Tasks Vision **1.2.3** | AndroidX CameraX release notes 1.6.2 stable; Google Maven tasks-vision metadata latest/release 1.2.3 (metadata lastUpdated 2026-11-11). Kaynaklar: https://developer.android.com/jetpack/androidx/releases/camera ; https://dl.google.com/dl/android/maven2/com/google/mediapipe/tasks-vision/maven-metadata.xml |
+| 2026-11-14 | Doğrulama akışında düz `ImageCapture` kullanılır ve `Metadata.isReversedHorizontal=false` açıkça verilir; bunun gerçek piksel aynasızlığını sağladığı varsayılmaz. Gerçek “R” gözlemi ile EXIF birlikte kaydedilir, gözlemler ölçüme bağlanmaz. | Claude Sonnet 5.5 kodu; AndroidX resmi API belgesi metaverinin yatay aynalama bilgisini tuttuğunu, CameraX kaynak kodu ayna+dönüşümün JPEG EXIF yönüne işlendiğini belirtir. Nihai piksel sonucu telefonda “R” testiyle doğrulanmalı. Kaynaklar: https://developer.android.com/reference/androidx/camera/core/ImageCapture.Metadata ; https://android.googlesource.com/platform/frameworks/support/+/refs/heads/androidx-main/camera/camera-core/src/main/java/androidx/camera/core/ImageCapture.java |
+| 2026-11-14 | Gerçek yüz/ayna doğrulaması için yalnız kullanıcı gözlemi alınır; geçici göz seçimi `IrisEyeAssignment`'a bağlanmaz ve `eyeOfIndex468` null kalır. | Yanlış sağ/sol ölçümü sessizce üretmemek için M1 kabulü kullanıcı doğrulamasına bağlıdır. |
+
+(Yeni kararlar buraya eklenir: ör. iris indeks sağ/sol doğrulaması, orta hat landmark seçimi, veri depolama biçimi.)
+
+---
+
+## AÇIK SORULAR (kullanıcıya sorulacaklar / bloke eden belirsizlikler)
+- Faz 0 kabulü: Kullanıcı `PupilÖlç hazır` ekranını gördüğünü teyit etti; kapandı.
+- Faz 2 M1: Claude Sonnet 5.5 inceleme metni alındı; 18 JVM + 4 cihaz sentetik test geçti. Gerçek fotoğraf, kamera yönü/ayna ve 468/473 özne-sağ/sol görsel teyidi gelmeden M1 Bitti yapılmayacak.
+- Bağımlılık sürümleri belirlendi/derlendi: CameraX 1.6.2, MediaPipe Tasks Vision 1.2.3. Şimdilik düz `ImageCapture` ve `Metadata.isReversedHorizontal=false` kullanılıyor. Bu API EXIF yön bilgisini yazabilir; telefon R testi olmadan bitmap'in gerçek handedness'i bilinmiyor.
+- M1 handedness: `includesMirror` EXIF dönüşüm bilgisidir; gerçek bitmap aynalılığını kanıtlamaz. Doğrulama ekranındaki R ve göz seçimi yalnızca gözlem kaydıdır; ölçüm/`IrisEyeAssignment`'a bağlı değildir. Gerçek Face Landmarker çıktısı kullanıcı tarafından kontrol edilene kadar `eyeOfIndex468 = null` kalır.
+- Referans ölçüm yöntemi: pupillametre mi, cetvel mi? (kullanıcı henüz yanıtlamadı)
+- Etik kurul/izin gereksinimi var mı? (kullanıcı kurumuna sormalı)
+- Hedef katılımcı sayısı?
+- Hata toleransı eşiği (ör. kaç mm içi "kabul edilebilir")? Kullanıcı/danışman belirlemeli.
+- Çekim protokolü: kart + yüz + çerçeve tek fotoğrafta mı (spec §2.7 önerisi), yoksa PD ve montaj yüksekliği için ayrı fotoğraflar mı? Çekim mesafesi kaç cm olacak? (kullanıcı/danışman belirlemeli)
+
+### Gerçek telefon doğrulama sonuç tablosu (henüz veri yok)
+Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme.
+
+| Kamera | Telefon yönü | EXIF değeri | `includesMirror` | “R” doğru okunuyor mu? | 468 hangi göz? |
+| Ön (ekran; kullanıcı arka dedi, uyuşmazlık açık) | Ekran dönüşü 0° (dikey) | 1 (NORMAL) | false | Ekranda R doğru seçili | Ekranda 468=özne sağ gözü seçili |
+| Arka (R testi çekimi) | 0° (dikey) | 1 (NORMAL) | false | Kullanıcı `R doğru okunuyor (aynasız)` seçti | Kullanıcı ön/arka yüz çekimlerinde 468=özne sağı, 473=özne solu diye teyit etti; kâğıt karesinde iris testi yok |
+| Arka (yatay, otomatik döndürme açık; dosya mtime 06:20) | 90° | 1 (NORMAL) | false | Güncel ekranda R dik/upright; chip en son `Seçilmedi` | Yüz yok; iris testi yok |
+
+---
+
+## BİLİNEN SORUNLAR
+- `OrientedImageLoader.fullResolutionDecodeFits`, bitmap belleği için `Runtime.maxMemory()` Java heap değerini kullanıyor. Android'de gerçek bitmap/native bellek kullanımını doğru temsil etmeyip geçerli tam çözünürlüklü görüntüyü gereğinden erken reddedebilir; bu yüzden değiştirilmedi. Gerçek telefonda profiler ölçümü olmadan çözünürlük düşürme ekleme.
+- `Config.DEBUG_OVERLAY_MAX_IMAGE_SIDE_PX = 2048` yalnızca geçici çizim kopyası sınırıdır; Xiaomi cihazında ve yüksek çözünürlüklü fotoğrafta overlay henüz görsel olarak doğrulanmadı.
+- Gradle `connectedDebugAndroidTest` yükleyicisi `INSTALL_GRANT_RUNTIME_PERMISSIONS` yetki hatasıyla başarısız oldu. Aynı test APK'ları adb ile kurup `am instrument` doğrudan çalıştırılınca 4 test geçti; Gradle connected görevi başarılı raporlanmamalı.
+- `ImageSpace` kalıcı koordinat saklamak için uygun değildir; ileride serileştirilen noktalarda piksel koordinatları ve görüntü boyutları saklanıp doğrulanmalı.
+- İlk yatay denemede Android ekranı dönmedi (`0°`, EXIF 1, 3072x4096; R yana dönük). Kullanıcı otomatik döndürmeyi açtı ve sonraki arka kamera çekiminde ekran 90°, EXIF 1, bitmap 4096x3072 oldu; R güncel ekranda dik görünüyor. İlk durum otomatik döndürme kapalıyken oluşmuş görünüyor; yeni yatay sonuç geçerli. R chip'inin son durumu `Seçilmedi`.
+- İlk Xiaomi çekiminde uygulama çöktü: `IllegalArgumentException: cannot use a recycled source in createBitmap` at `IrisDebugOverlay.kt:47`. DropBox kaydı bunu `FaceLandmarkerRunner` içindeki `mpImage.close()` sonrasında gelen bitmap ölçekleme hatasıyla eşleştiriyor. Runner kaynak fotoğrafı koruyup MediaPipe'a ayrı ARGB_8888 kopya veriyor; build ve testler geçti, kullanıcı sonraki çekimde sonuç ekranına ulaştı. Bu crash tek çekimde çözülmüş görünüyor; çoklu çekim/bellek ömrü ayrıca gözlenmeli.
+
+---
+
+## DOĞRULANMAMIŞ / GEÇİCİ DEĞERLER
+(Poz eşikleri, parlaklık/bulanıklık eşikleri vb. buraya "geçici" olarak yazılır, gerçek ölçümle doğrulanınca kaldırılır.)
+
+---
+
+## GÜNLÜK (yalnızca ekle, silme)
+
+### 2026-11-14 — Claude (sohbet arayüzü) — Proje tanımı
+- Ödev içindekiler dosyası okundu, uygulama kapsamı çıkarıldı.
+- Oluşturulan dosyalar: `PROJECT_SPEC.md`, `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`.
+- Kod yazılmadı, derleme/test yapılmadı.
+- Sıradaki: Faz 0.
+
+### 2026-11-14 — Claude (sohbet arayüzü) — Git kuralları eklendi
+- `AGENTS.md`'ye §3.1 "Git ve GitHub" bölümü eklendi, §5 madde 6 güncellendi.
+- Karar günlüğüne Git/GitHub Private kararı eklendi.
+- Faz 0'a ek görev: Git kurulumu, `.gitignore`, GitHub Private depo bağlantısı.
+- Kod yazılmadı, derleme/test yapılmadı.
+
+### 2026-11-14 — Claude (sohbet arayüzü) — Dosya kontrolü ve düzeltmeler
+- Kullanıcı `CLAUDE.md` dosyasını `AI.md` olarak yeniden adlandırdı (yukarıdaki girdideki `CLAUDE.md` artık `AI.md`).
+- `AGENTS.md` §1 madde 4'teki yazım/mantık hatası düzeltildi ("bitmediğini").
+- `PROJECT_SPEC.md`: Ödev 4.2 ve 4.7 için eşleme satırları ve Faz 9 maddeleri eklendi; kuramsal bölümler için not eklendi; §2'ye numara karışıklığı uyarısı eklendi; §2.7 Çekim protokolü eklendi; Faz 10'daki "harici depolamaya yazmama" ile CSV dışa aktarma çelişkisi giderildi.
+- Açık Sorular'a çekim protokolü (tek/ayrı fotoğraf, mesafe) eklendi.
+- Kod yazılmadı, derleme/test yapılmadı.
+
+### 2026-11-14 03:21 — Codex masaüstü — AI.md talimatları ve Faz 0 ortam kontrolü
+- Yapılanlar: `AI.md`, `AGENTS.md`, `PROJECT_SPEC.md` ve `PROGRESS.md` sırasıyla okundu. Windows 11 Pro, Android SDK `android-36`, ADB 37.0.0-14910828 ve Git 2.56.0.windows.4 bulundu. `adb devices` boş liste döndürdü. Android Studio kurulum yolu ve `java`/JDK komutu bulunamadı. `gitignore` adlı mevcut ignore dosyası `.gitignore` olarak yeniden adlandırıldı ve yerel Git deposu başlatıldı.
+- Değişen/eklenen dosyalar: `gitignore` → `.gitignore`; `PROGRESS.md` güncellendi.
+- Derleme sonucu: Çalıştırılamadı; henüz Gradle wrapper veya Android proje dosyaları yok.
+- Test sonucu: Çalıştırılmadı; uygulama/test kaynakları yok.
+- Telefonda doğrulama: Yapılamadı; `adb devices` çıktısında bağlı cihaz yok.
+- Yarım kalanlar: Android Studio/JDK ve test telefonu kurulumu/bağlantısı, GitHub Private remote, Faz 0 kabulü.
+- Kararlar / Açık sorular / Sorunlar: Ortam durumu yukarıdaki bölümlere işlendi; proje belirtimi değiştirilmedi.
+
+### 2026-11-14 03:25 — Codex masaüstü — Telefon bağlantısı doğrulandı
+- Yapılanlar: Kullanıcı USB hata ayıklamayı açtıktan sonra ADB yeniden kontrol edildi. Xiaomi 22101316G cihazı `device` durumunda göründü; üretici Xiaomi, Android sürümü 12 olarak okundu.
+- Değişen/eklenen dosyalar: `PROGRESS.md` ortam, şu anki durum ve sonraki adımlar bölümleri güncellendi.
+- Derleme sonucu: Çalıştırılamadı; Gradle wrapper ve Android proje dosyaları hâlâ yok.
+- Test sonucu: Çalıştırılmadı; uygulama/test kaynakları yok.
+- Telefonda doğrulama: ADB bağlantısı doğrulandı; uygulama kurulup açılmadı.
+- Yarım kalanlar: Android Studio/JDK kurulumu, GitHub Private remote ve Faz 0 kabulü.
+- Kararlar / Açık sorular / Sorunlar: Yeni açık soru yok; proje belirtimi değiştirilmedi.
+
+### 2026-11-14 03:38 — Codex masaüstü — Android Studio, JDK ve SDK kurulumu
+- Yapılanlar: Android Studio 2026.2.2.8 resmî Google yükleyicisinden indirildi ve SHA-256 özeti winget manifestindeki değerle eşleşti. Studio ve dahili JBR 25.0.4 kuruldu. İlk açılış sihirbazında mevcut SDK klasörü korundu; Android Emulator 37.2.13, Platform Tools 37.0.1 ve Android 37 Google Play x86_64 sistem görüntüsü kuruldu. İlk Platform Tools güncellemesi ADB dosyası kullanımda olduğu için başarısız oldu; ADB sunucusu durdurulduktan sonra tekrar denenip başarılı oldu. Xiaomi 22101316G ADB'de yeniden doğrulandı.
+- Değişen/eklenen dosyalar: `PROGRESS.md` ortam ve sonraki adımlar bilgileri güncellendi.
+- Derleme sonucu: Çalıştırılamadı; Gradle wrapper ve Android proje dosyaları henüz oluşturulmadı.
+- Test sonucu: Çalıştırılmadı; uygulama/test kaynakları yok.
+- Telefonda doğrulama: Telefon ADB'de `device` olarak görünüyor; uygulama henüz kurulup açılmadı.
+- Yarım kalanlar: GitHub Private remote ve Faz 0 boş uygulama kabulü.
+- Kararlar / Açık sorular / Sorunlar: Sistem JDK'si eklenmedi; Android Studio'nun dahili JBR'si kullanılacak. Proje belirtimi değiştirilmedi.
+
+### 2026-11-14 03:43 — Codex masaüstü — Android Studio Patch 1 güncellemesi
+- Yapılanlar: Android Studio'nun açılış bildirimi üzerinden Rabbit 2 2026.2.2 Patch 1 yaması indirildi ve IDE yeniden başlatıldı. Kurulum sihirbazı mevcut Android SDK'nın güncel olduğunu bildirdi. IDE build bilgisi `AI-262.10968.63.2622.16730706`, JBR OpenJDK 25.0.4 olarak doğrulandı; ADB 37.0.1-15733141 ile Xiaomi 22101316G `device` durumunda yeniden doğrulandı.
+- Değişen/eklenen dosyalar: `PROGRESS.md` güncellendi.
+- Derleme sonucu: Çalıştırılamadı; Gradle wrapper ve Android proje dosyaları yok.
+- Test sonucu: Çalıştırılmadı; uygulama/test kaynakları yok.
+- Telefonda doğrulama: ADB bağlantısı doğrulandı; uygulama kurulup açılmadı.
+- Yarım kalanlar: GitHub Private remote ve Faz 0 boş uygulamanın telefonda açılması.
+- Kararlar / Açık sorular / Sorunlar: Studio, JBR ve SDK hazır. Proje belirtimi değiştirilmedi.
+
+### 2026-11-14 03:45 — Codex masaüstü — M1–M5 kritik modül kuralı
+- Yapılanlar: M1–M5 uygulama kodu tarandı; `app/src/main` ve `app/src/test` henüz yok, bu modüllerden kod yazılmadı. `AGENTS.md` §8'e Claude Sonnet 5.5 devir, kodu aynen entegre etme, testleri çalıştırma ve kullanıcı telefonu doğrulamadan bitirmeme kuralları eklendi. Mevcut `KRITIK_MODULLER.md` prompt dosyası korundu.
+- Değişen/eklenen dosyalar: `AGENTS.md`, `PROGRESS.md`.
+- Derleme sonucu: Çalıştırılamadı; Android/Gradle projesi yok.
+- Test sonucu: Çalıştırılmadı; uygulama/test kaynakları yok.
+- Telefonda doğrulama: Gerekmedi; hiçbir M1–M5 uygulama modülü yok.
+- Yarım kalanlar: Faz 0'dan devam; GitHub Private remote ve boş uygulamanın telefonda açılması.
+- Kararlar / Açık sorular / Sorunlar: Kritik modül politikası karar günlüğüne eklendi. `KRITIK_MODULLER.md`'ye dokunulmadı.
+
+### 2026-11-14 03:52 — Codex masaüstü — GitHub Private depo bağlandı
+- Yapılanlar: ChatGPT GitHub entegrasyonunda `mehmtciftci` hesabı doğrulandı. `mehmtciftci/PupillaOdev` adlı Private depo oluşturuldu (boş; README, lisans veya varsayılan `.gitignore` eklenmedi). GitHub entegrasyonunda görünmesi doğrulandı. Yerel `origin` remote'u eklendi ve yerel dal `main` olarak ayarlandı.
+- Değişen/eklenen dosyalar: `PROGRESS.md` ortam, şu anki durum, sonraki adımlar ve açık sorular bölümleri güncellendi; yerel Git remote/dal ayarı değişti.
+- Derleme sonucu: Çalıştırılamadı; Gradle wrapper ve Android proje dosyaları yok.
+- Test sonucu: Çalıştırılmadı; uygulama/test kaynakları yok.
+- Telefonda doğrulama: Telefon ADB'de bağlı; uygulama henüz yok.
+- Yarım kalanlar: İlk commit için Android projesi oluşturma ve Faz 0 boş uygulamayı telefonda çalıştırma. Depoya push yapılmadı.
+- Kararlar / Açık sorular / Sorunlar: Depo görünürlüğü Private; GitHub entegrasyonunun erişimi teyit edildi.
+
+
+### 2026-11-14 03:58 — Codex masaüstü — Belge commit’i ve Faz 0 bağlantı kontrolü
+- Yapılanlar: İstenen commit öncesi `git status --short --untracked-files=all` incelendi. Fotoğraf veya CSV görünmedi. `docs/` altındaki tek PDF’in dosya adı ve PDF başlık metaverisinde öğrenci numarasına benzeyen `2515017022` değeri bulunduğundan kişisel veri riskiyle commit dışında bırakıldı. `adb devices -l` çıktısında Xiaomi 22101316G `device` durumunda. Android Studio kurulum yolu mevcut.
+- Değişen/eklenen dosyalar: PROGRESS.md; commit kapsamına AGENTS.md, AI.md, PROJECT_SPEC.md, PROGRESS.md, .gitignore ve AGENTS.md’nin atıf yaptığı KRITIK_MODULLER.md alınacak. `docs/` PDF’i kapsam dışı.
+- Derleme sonucu: Çalıştırılamadı; Android/Gradle projesi ve wrapper yok.
+- Test sonucu: Çalıştırılmadı; uygulama/test kaynakları yok.
+- Telefonda doğrulama: ADB USB bağlantısı doğrulandı; cihaz `device` olarak listelendi. Uygulama henüz kurulup açılmadı.
+- Yarım kalanlar: Kullanıcı `git push -u origin main` komutunu çalıştıracak; Faz 0’da boş Kotlin + Compose uygulamasını oluşturup telefonda açma.
+- Kararlar / Açık Sorular / Sorunlar: Öğrenci numarası içerebilecek PDF gizlilik nedeniyle commit edilmedi. Push kullanıcı tarafından yapılacak. Proje belirtimi değiştirilmedi.
+
+
+### 2026-11-14 04:00 — Codex masaüstü — Belge commit’i ve Faz 0 doğrulaması tamamlandı
+- Yapılanlar: Belge commit’i `1a2dac9` oluşturuldu. Commit yazarı yalnızca bu komutta `mehmtciftci` ve GitHub noreply adresi olarak verildi; Git ayarları değiştirilmedi. Android Studio `C:\Program Files\Android\Android Studio\bin\studio64.exe` yolunda mevcut; dahili JBR OpenJDK 25.0.4. `adb devices -l`, Xiaomi 22101316G cihazını `device` olarak listeledi.
+- Değişen/eklenen dosyalar: İlk commit: `.gitignore`, `AGENTS.md`, `AI.md`, `PROJECT_SPEC.md`, `PROGRESS.md`, `KRITIK_MODULLER.md`. Bu günlük girdisi ikinci commit’te PROGRESS.md’ye eklendi. Öğrenci numarası olabilecek bilgi içeren `docs/` PDF’i commit dışında kaldı.
+- Derleme sonucu: Çalıştırılamadı; Gradle wrapper ve Android proje dosyaları yok.
+- Test sonucu: Çalıştırılmadı; uygulama/test kaynakları yok.
+- Telefonda doğrulama: USB hata ayıklama üzerinden ADB bağlantısı doğrulandı; uygulama kurulup açılmadı.
+- Yarım kalanlar: Push kullanıcı tarafından yapılacak (`git push -u origin main`). Faz 0 için boş Kotlin + Compose uygulamasını oluşturup telefonda çalıştırmak gerekiyor.
+- Kararlar / Açık Sorular / Sorunlar: `docs/` altındaki PDF kişisel veri riski nedeniyle hariç tutuldu. Uygulama projesi henüz yok.
+
+
+### 2026-11-14 04:09 — Codex masaüstü — Faz 0 Kotlin + Compose iskeleti
+- Yapılanlar: Depo kökünde Kotlin + Jetpack Compose Android uygulaması oluşturuldu (minSdk 26, compileSdk/targetSdk 36). Kullanıcıya görünen tek ekran `PupilÖlç hazır` metnini gösteriyor; kamera, ölçüm, örnek/sahte veri eklenmedi. Mevcut `.gitignore` silinmedi veya değiştirilmedi. Gradle sarmalayıcısı 9.6.0 üretildi.
+- Değişen/eklenen dosyalar: `settings.gradle.kts`, kök `build.gradle.kts`, `gradle.properties`, `gradle/wrapper/*`, `gradlew`, `gradlew.bat`, `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/com/pupilla/pupillaodev/MainActivity.kt`; Ortam ve faz durumu bu girdide güncellendi.
+- Sürümler: AGP 9.5.0; AGP built-in Kotlin; Compose compiler plugin 2.4.21; Compose BOM 2026.04.01 (Compose UI/Foundation 1.11.0, Material3 1.4.0); Activity Compose 1.13.0.
+- Derleme sonucu: İlk deneme SDK konumu belirtilmediğinden başarısız oldu. İkinci denemede BOM 2026.09.00 Compose 1.12.1'in API 37 istediği görüldü; yalnızca API 36 kurulu. BOM 2026.04.01'e sabitleyip `ANDROID_HOME` ile `./gradlew assembleDebug` Windows karşılığı `gradlew.bat assembleDebug` çalıştırıldı: **BUILD SUCCESSFUL**, 36 task.
+- Test sonucu: `testDebugUnitTest` çalıştırılmadı; test kaynakları yok. `app/src/main` sahte veri taraması: eşleşme yok.
+- Telefonda doğrulama: `adb install -r` sonucu `Success`; `.MainActivity` başlatıldı ve Activity resumed durumunda. ADB ekran görüntüsünde açık renk boş ekran ve ortada **“PupilÖlç hazır”** yazısı görüldü. Kullanıcının kendi ekran teyidi henüz bekleniyor.
+- Yarım kalanlar: Kullanıcı telefonda ne gördüğünü bildirsin; Faz 0 ancak teyitten sonra Bitti işaretlenecek. Push yapılmadı.
+- Kararlar / Açık Sorular / Sorunlar: Compose 1.12 API 37 istediği için, API 36 SDK kurulumuyla uyumlu kararlı Compose BOM 2026.04.01 seçildi. Daha önceki PROGRESS özetindeki son commit kimliği düzeltilip mevcut commitler kaydedildi. `.gitignore` değişmedi.
+
+
+### 2026-11-14 04:10 — Codex masaüstü — Faz 0 commit bilgisi
+- Yapılanlar: Kotlin + Compose iskeleti, Gradle wrapper ve PROGRESS ortam kaydı `0653d1c` commit’iyle kaydedildi. Push yapılmadı. Çalışma ağacında yalnızca önceden hariç tutulan, öğrenci numarası riski taşıyan docs PDF’i untracked olarak kaldı; commit’e alınmadı.
+- Değişen/eklenen dosyalar: PROGRESS.md.
+- Derleme sonucu: `assembleDebug` başarılı (önceki günlük girdisi).
+- Test sonucu: Test kaynakları olmadığı için birim test çalıştırılmadı.
+- Telefonda doğrulama: Ekran görüntüsünde `PupilÖlç hazır` görüldü; kullanıcı teyidi bekleniyor.
+- Yarım kalanlar: Kullanıcının ekrandaki metni teyit etmesi; ardından Faz 0 durumunu tamamlandı olarak güncelleme.
+- Kararlar / Açık Sorular / Sorunlar: Push kullanıcıda. Hassas olabilecek docs PDF’i hariç tutuldu.
+
+
+### 2026-11-14 04:14 — Codex masaüstü — Faz 0 onayı ve PDF ignore kuralı
+- Yapılanlar: Kullanıcı telefonda `PupilÖlç hazır` yazısını gördüğünü teyit etti; Faz 0 Bitti yapıldı. `.gitignore` dosyasına istenen `docs/*.pdf` kuralı eklendi; mevcut numaralı PDF artık ignore ediliyor. Faz 1 başlatıldı.
+- Değişen/eklenen dosyalar: `.gitignore`, `PROGRESS.md`.
+- Derleme sonucu: Bu commit belge/ignore değişikliği içeriyor; mevcut uygulamanın önceki `assembleDebug` sonucu başarılı.
+- Test sonucu: Değişiklik için test gerekmedi; test kaynakları yok.
+- Telefonda doğrulama: Kullanıcı Faz 0 ekranını açıkça teyit etti.
+- Yarım kalanlar: Faz 1 paket dizinleri ve `Config`, derleme, telefonda açılış ve commit.
+- Kararlar / Açık Sorular / Sorunlar: `docs/*.pdf` kuralıyla kişisel numara taşıyabilecek PDF’ler yanlışlıkla eklenmeye karşı korundu. Faz 2 kamera/EXIF/ayna aşamasına geçmeden M1 kritik modül devir kuralı uygulanacak; M1 kodu yazılmayacak.
+
+
+### 2026-11-14 04:16 — Codex masaüstü — Faz 1 paket iskeleti tamamlandı
+- Yapılanlar: `camera/`, `vision/`, `measure/`, `data/`, `ui/`, `analysis/` Kotlin paket dizinleri ve `Config` nesnesi eklendi. Config’in tek değeri `MIN_SUPPORTED_ANDROID_API = 26`; kaynağı `PROJECT_SPEC.md` minSdk şartı. Kamera, landmark, ölçüm, istatistik veya sahte veri kodu eklenmedi.
+- Değişen/eklenen dosyalar: `app/src/main/java/com/pupilla/pupillaodev/Config.kt`, altı paketin `PackageMarker.kt` dosyaları, `PROGRESS.md`.
+- Derleme sonucu: Windows’ta `gradlew.bat assembleDebug` çalıştırıldı: **BUILD SUCCESSFUL**, 36 task (4 çalıştı, 32 güncel).
+- Test sonucu: Test kaynağı bulunmadığından `testDebugUnitTest` çalıştırılmadı. `app/src/main` içinde `Random`, `mock`, `fake`, `dummy`, `sample`, `TODO` taraması: eşleşme yok. Manifestte `INTERNET` izni yok.
+- Telefonda doğrulama: `adb install -r` sonucu `Success`; `MainActivity` `ResumedActivity` olarak doğrulandı; ekran görüntüsünde `PupilÖlç hazır` görüldü.
+- Yarım kalanlar: Faz 1 tamamlandı ve commit edilecek. Faz 2’ye girilmedi.
+- Kararlar / Açık Sorular / Sorunlar: M1 EXIF yönü ve ön kamera aynasını kapsıyor; Faz 2 çekim akışı bunlara dayandığından Faz 2 başlamadan Claude Sonnet 5.5’e devredilecek. M1 kodunu Codex yazmadı.
+
+
+### 2026-11-14 04:17 — Codex masaüstü — Faz 1 commit kaydı ve M1 sınırı
+- Yapılanlar: Faz 1 paket/Config iskeleti `f5f192c` commit’inde kaydedildi. Güncel Faz 0 ve Faz 1 durumu Bitti; push yapılmadı. Faz 2 başlamadan M1 Claude devri gerekiyor.
+- Değişen/eklenen dosyalar: PROGRESS.md.
+- Derleme sonucu: Faz 1 commit’i öncesinde `assembleDebug` başarılı.
+- Test sonucu: Test kaynağı yok; test çalıştırılmadı.
+- Telefonda doğrulama: Xiaomi 22101316G’de uygulama açıldı; ekran görüntüsünde `PupilÖlç hazır` görünüyor.
+- Yarım kalanlar: Faz 2 kamera/EXIF/ön kamera ayna kodu başlamadı ve M1 bekleniyor.
+- Kararlar / Açık Sorular / Sorunlar: M1 kodunu Claude Sonnet 5.5 yazmalı. AGENTS.md §8 ve `KRITIK_MODULLER.md` M1 promptunu izleyin.
+
+<!-- YENİ GİRDİ ŞABLONU
+### YYYY-AA-GG SS:DD — <hangi YZ> — <faz/görev>
+- Yapılanlar:
+- Değişen/eklenen dosyalar:
+- Derleme sonucu: (gerçek çıktı)
+- Test sonucu: (gerçek çıktı)
+- Telefonda doğrulama: (yapıldı/yapılamadı, kim, sonuç)
+- Yarım kalanlar:
+- Kararlar / Açık sorular / Sorunlar: (ilgili bölüme de ekle)
+-->
+
+### 2026-11-14 04:41 — Codex GPT-6 — M1 ilk uygulaması (kullanıcı istisnası, inceleme bekliyor)
+- Yapılanlar: Kullanıcının son talimatıyla M1'in ilk kodu Codex tarafından yazıldı. Sekiz EXIF yönü için piksel dönüşümü, JPEG'i EXIF'e göre tam çözünürlükte yönlendirme, ön kamera için ilave aynalama yapmama, görüntü-kimlikli `ImagePoint`, x/y'yi ayrı genişlik/yükseklikle normalize landmark dönüşümü ve 468/473 numaralı noktaları taraf atamadan gösteren Compose debug overlay eklendi. Tam çözünürlük gerekli bellek tahminine sığmıyorsa çözünürlüğü düşürmeden anlaşılır hata veriyor.
+- Değişen/eklenen dosyalar: `app/build.gradle.kts`; `camera/ExifOrientation.kt`, `camera/OrientedImageLoader.kt`; `vision/ImagePoint.kt`, `vision/LandmarkMapper.kt`, `vision/IrisDebugOverlay.kt`; aynı modüller için iki birim test dosyası; bu günlük.
+- Bağımlılıklar: `androidx.exifinterface:exifinterface:1.4.2` (Android Developers resmi sürüm tablosu), `junit:junit:4.13.2`. MediaPipe Tasks Vision/CameraX henüz eklenmedi; M1 yardımcıları henüz gerçek kamera ve Face Landmarker sonuçlarına bağlanmadı.
+- Derleme sonucu: İlk komutlarda `JAVA_HOME` ve Android SDK yolu tanımlı olmadığından çalışmadı. Android Studio JBR ve SDK yolları komut oturumunda tanımlanınca `gradlew.bat assembleDebug`: **BUILD SUCCESSFUL**.
+- Test sonucu: İlk test koşusunda 6 testten biri `Float` kaynaklı sıfır tolerans hatası verdi; beklentiye `1e-5` tolerans eklenince `gradlew.bat testDebugUnitTest`: **BUILD SUCCESSFUL, 6 test**. Ardından tekrar `assembleDebug`: **BUILD SUCCESSFUL**. Sahte veri/yer tutucu taraması: eşleşme yok. Manifest'te `INTERNET` izni yok.
+- Telefonda doğrulama: Yapılmadı. Uygulama hâlâ “PupilÖlç hazır” iskeletini gösteriyor; gerçek fotoğraf ve debug overlay akışa bağlı değil.
+- M1 modeli ve göz eşlemesi: İlk kodu yazan model **Codex GPT-6**; Claude incelemesi kullanıcı tarafından yapılacak ve henüz gelmedi. 468/473'ün öznenin sağ/sol gözüne eşlemesi **atanmadı**; debug görüntüsü üzerinde insan teyidi gerekli. Varsayım: Kaydedilmiş dosyanın EXIF etiketi uygulanır, ön kamera preview aynası dosyaya eklenmez; dosyada açık EXIF mirror yönü varsa o uygulanır. Kaynak: https://developer.android.com/media/camera/camerax/orientation-rotation ve https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker .
+- Açık kalanlar: M1'in Claude incelemesi; tam 8 EXIF yönünde gerçek dosya/bitmap davranışının telefon veya görsel testle doğrulanması; ön/arka kamera kayıt yönü ve 468/473 özne-sağ/sol eşlemesi; Face Landmarker/camera integration; kullanıcı doğrulaması. M1 ve Faz 2 **Bitti** değil.
+- Commit: WIP olarak kaydedilecek; push yapılmadı ve kullanıcı yapar.
+
+### 2026-11-14 04:49 — Codex GPT-6 — Claude M1 taslağıyla karşılaştırma
+- Yapılanlar: Kullanıcının eklediği Claude Sonnet 5.5 yanıtı mevcut M1 koduyla karşılaştırıldı. Claude taslağındaki tek afin dönüşüm kaynağı, 8 yön için analitik test yaklaşımı ve göz eşlemesi doğrulanana kadar taraf üretmeme davranışı yerel koda uyarlandı. Out-of-frame landmark'lar kırpılmadan saklanıp `isInsideImage` ile işaretleniyor. Tanınmayan EXIF değeri artık normal kabul edilmiyor; yükleyici başarısızlık döndürüyor.
+- Claude taslağından alınmayan/raporlanan noktalar: `MAX_DECODE_PIXELS = 16M` eşiği geçici ve telefon belleğiyle doğrulanmamış; örnekleme tespit hassasiyetini azaltabilir. Bu nedenle kod tam çözünürlükte çalışıyor ve heap yetersizse bitmap üretmeden hata dönüyor. Claude'un yükleyicisinde `decoded.recycle()` sonrasında `decoded.width/height` okunması işaretlenmişti; bu sıra kullanılmadı. `android.media.ExifInterface` yerine AndroidX sürümü korunuyor. Claude'un kendi beyanına göre kod/testleri çalıştırılamadı; bu, bağımsız test sonucu sayılmıyor.
+- Değişen dosyalar: `camera/ExifOrientation.kt`, `camera/OrientedImageLoader.kt`, `vision/ImagePoint.kt`, `vision/LandmarkMapper.kt` ve iki birim test dosyası.
+- Derleme sonucu: `gradlew.bat assembleDebug`: **BUILD SUCCESSFUL**.
+- Test sonucu: `gradlew.bat testDebugUnitTest`: **BUILD SUCCESSFUL; 10 test, 0 hata, 0 başarısızlık**.
+- Telefonda doğrulama: Yapılmadı; kamera akışı ve debug overlay uygulama ekranına bağlanmadı.
+- Modülün kaynağı: Yerel M1 kodu Codex GPT-6 tarafından Claude taslağıyla karşılaştırılıp birleştirildi. Kullanıcının son sürüm incelemesi ve telefon doğrulaması bekleniyor; M1/Faz 2 **Bitti** değil.
+- Commit: Bu kayıtla birlikte yeni WIP commit oluşturulacak; push yapılmadı.
+
+### 2026-11-14 05:10 — Codex GPT-6 — Claude Sonnet 5.5 M1 incelemesi ve doğrulama
+- Yapılanlar: Kullanıcının eklediği Claude incelemesi okundu. Overlay'e `Config` üzerinden geçici 2048 px uzun-kenar sınırıyla yalnızca çizim kopyası eklendi; tam ölçüm bitmap'i korunuyor. `IrisEyeAssignment` dalları test girdisiyle çağrılabilir yapıldı; `IrisCenters.bothInsideImage` eklendi. Tam çözünürlük bellek hatası gereken yaklaşık MB değerini belirtiyor; Java heap ön kontrolü şimdilik korundu. Yükleyici senkron olduğu için IO iş parçacığından çağrılması KDoc'ta belirtildi.
+- Kamera aynası incelemesi: Claude'un genelleyici forum temelli açıklamasını düzelten resmi CameraX belgeleri kontrol edildi. `CameraController.takePicture` ön kamera kaydını varsayılan olarak preview'e göre aynalayabilir; `ImageCapture.Metadata.isReversedHorizontal` ise kaydedilecek yatay aynayı metadata üzerinden ifade eder. Bu nedenle yükleyici ön kamera diye flip yapmıyor; yakalama API'si seçildiğinde kayıt yönü açıkça yapılandırılmalı ve gerçek telefonda R testiyle doğrulanmalı. Resmi kaynaklar karar günlüğünde.
+- Değişen/eklenen dosyalar: `Config.kt`, `app/build.gradle.kts`, `camera/OrientedImageLoader.kt`, `vision/IrisDebugOverlay.kt`, `vision/LandmarkMapper.kt`, `ExifOrientationTest.kt`, `LandmarkMapperTest.kt`, `androidTest/camera/OrientationPixelPlacementTest.kt`, `androidTest/camera/OrientedImageLoaderInstrumentedTest.kt`, `PROGRESS.md`.
+- Derleme sonucu: `gradlew.bat assembleDebug`: **BUILD SUCCESSFUL** (36 task, güncel). `gradlew.bat compileDebugAndroidTestKotlin`: **BUILD SUCCESSFUL**.
+- Test sonucu: `gradlew.bat testDebugUnitTest`: **BUILD SUCCESSFUL**; XML raporunda 7 EXIF + 11 landmark = **18 test, 0 başarısızlık, 0 hata**. Cihaz `22101316G` üzerinde iki APK ADB ile kuruldu (`Success`); AndroidJUnitRunner çıktısı: **OrientationPixelPlacementTest 1, OrientedImageLoaderInstrumentedTest 3, OK (4 tests)**. `connectedDebugAndroidTest` Gradle kurulumunda `INSTALL_GRANT_RUNTIME_PERMISSIONS` SecurityException verdi; elle kurup çalıştırma başarılı. `git diff --check` boşluk hatası bulmadı (yalnız CRLF uyarıları). Manifestte INTERNET yok; sahte veri taramasında gerçek sahte veri/yer tutucu bulgusu yok.
+- Claude'un varsayımları ve kalan riskler: `ORIENTATION_UNDEFINED` normal kabul ediliyor; galeri içe aktarımı gelirse tekrar düşün. Bitmap bellek kontrolü Java heap'e dayanıyor ve yanlış ret üretebilir. `ImageSpace` kalıcı koordinat için kullanılmamalı. 2048 px overlay sınırı geçici ve GPU sınırı telefonda doğrulanmalı. Kamera capture API aynalama varsayımı ve 468/473 özne-sağ/sol eşlemesi teyitsiz.
+- Telefonda kullanıcı doğrulaması: **Bekliyor.** Sentetik 4×3 piksel bitmap testi cihazda geçti; gerçek yüz fotoğrafı, EXIF yönü, R aynası, iris merkezlerinin göze oturması ve hangi indeksin özne sağı/solu olduğu gözle doğrulanmadı. M1 ve Faz 2 **Bitti değil**.
+- Commit: Bu kayıt ve M1 iyileştirmeleri WIP olarak commit edilecek; push yapılmadı.
+
+### 2026-11-14 05:12 — Codex GPT-6 — M1 inceleme commit kaydı
+- Yapılanlar: İnceleme düzeltmeleri ve testleri `740e967` (`WIP: strengthen M1 coordinate validation`) commit'ine kaydedildi. Commit yazarı `mehmtciftci <mehmtciftci@users.noreply.github.com>`; Git yapılandırması değiştirilmedi. Push yapılmadı.
+- Değişen/eklenen dosyalar: Yalnızca bu `PROGRESS.md` kaydı.
+- Derleme/test sonucu: Kod ve testler değişmedi; önceki 05:10 kaydındaki başarılı doğrulama geçerlidir.
+- Telefonda doğrulama: Gerçek fotoğraf ve kullanıcı görsel teyidi hâlâ bekleniyor.
+- Yarım kalanlar: M1 kamera entegrasyonu ve gerçek fotoğraf doğrulaması; Faz 2 bloke.
+- Kararlar / Açık sorular / Sorunlar: Yeni karar yok. Bu ilerleme kaydı dokümantasyon commit'iyle ayrıca kaydedilecek.
+
+### 2026-11-14 05:19 — Codex GPT-6 — CameraX ayna davranışı kapsamı düzeltildi
+- Yapılanlar: Kullanıcının Claude incelemesindeki itirazı üzerine resmi Android API belgeleri yeniden karşılaştırıldı. `CameraController.takePicture(OutputFileOptions, ...)` belgesi, ön kamerada varsayılan kaydın preview ile aynalı olduğunu ve `setReversedHorizontal(false)` ile değiştirilebileceğini açıkça belirtiyor. Bu bilgi sadece `CameraController` için geçerli; düz `ImageCapture`'ın varsayılan kayıt aynası bu kaynaklardan çıkarılmadı. `Preview.Builder.setMirrorMode` yalnız Preview içindir ve API 32 veya altında no-op; bu, kayıt dosyasının aynalanıp aynalanmadığını kanıtlamaz. Xiaomi'nin Android 12 sürümü Preview notuyla aynı şey değildir.
+- Değişen dosyalar: `PROGRESS.md` karar günlüğü ve kamera açık sorusu; kod değişmedi.
+- Derleme/test sonucu: Kod değişmedi, tekrar çalıştırılmadı.
+- Telefonda doğrulama: Gerçek "R" testi ve fotoğraftaki EXIF değeri henüz yok.
+- Kararlar / Açık sorular / Sorunlar: Kullanıcının yönlendirmesiyle şimdilik hiçbir capture mirror ayarı ve `Metadata.isReversedHorizontal` kullanılmayacak. Kamera API'si/sürümü seçilince belge yeniden kontrol edilecek; kaydedilmiş piksel yönü uygulamada EXIF ve gerçek R testiyle değerlendirilecek. Önceki genel ifadeler bu daha dar kararla supersede edildi.
+- Kaynaklar: https://developer.android.com/reference/androidx/camera/view/CameraController ; https://developer.android.com/reference/androidx/camera/core/Preview.Builder ; https://developer.android.com/reference/androidx/camera/core/ImageCapture
+- Commit: Bu dokümantasyon düzeltmesi ayrı commit edilecek; push yapılmadı.
+
+### 2026-11-14 05:23 — Codex GPT-6 — M1 EXIF handedness bayrağı
+- Yapılanlar: Claude Sonnet 5.5'in yeni yanıtındaki kod önerisi eklendi. `ExifOrientation.includesMirror`, dört yansıtmalı EXIF dönüşümünde true. `IrisEyeAssignment`'a `imageIsMirrored` parametresi eklendi; `true` ise aynasız fotoğrafta doğrulanmış 468 göz atamasının karşıtı kullanılıyor. Varsayılan 468 göz eşlemesi hâlâ null.
+- Önemli varsayım: Bu tersleme, Face Landmarker'a EXIF'i uygulanmış (upright) aynalı bitmap verildiği ve aynalı girdide landmark kimliklerinin özneye göre taraf değiştirdiği varsayımına dayanır. Resmi MediaPipe belgeleri subject-relative Left/Right blendshape'in aynalı girdide terslendiğini söylüyor, ancak 468/473 iris indekslerinin aynı davranışı doğrudan yazmıyor; indeks davranışı gerçek modelde doğrulanana kadar varsayım olarak kalır. Çağrı yerinde `imageIsMirrored = image.sourceOrientation.includesMirror` verilmelidir.
+- Değişen dosyalar: `camera/ExifOrientation.kt`, `vision/LandmarkMapper.kt`, `ExifOrientationTest.kt`, `LandmarkMapperTest.kt`, `PROGRESS.md`.
+- Derleme/test sonucu: Bu girdinin yazıldığı anda komutlar henüz çalıştırılmadı; sonuçları tamamlanınca ekle.
+- Telefon doğrulaması: Gerçek fotoğraf, EXIF değeri, aynasız kayıt ve 468/473'ün gözlere oturması bekliyor.
+- Kararlar / Açık sorular / Sorunlar: Ölçüm fotoğrafının aynasız olması hedef. Seçilen CameraX API/sürümü için ayna kapatma yöntemi resmi dokümandan doğrulanmalı. R testi ön ve arka kamerada yapılacak; EXIF bilgisiyle birlikte kaydedilecek. M1/Faz 2 Bitti değil.
+- Commit: Test/derleme tamamlandıktan sonra aynı görev kapsamında WIP commit edilecek; push yapılmadı.
+
+### 2026-11-14 05:26 — Codex GPT-6 — Handedness test ve derleme sonuçları
+- Yapılanlar: M1 handedness değişikliği doğrulandı. `includesMirror` tüm 8 EXIF dönüşümünde afin determinant işaretiyle tutarlı; atama testleri LEFT/RIGHT ve aynalı/aynasız kombinasyonlarını kapsıyor.
+- Derleme/test sonucu: `gradlew.bat testDebugUnitTest`: **BUILD SUCCESSFUL**, raporlarda `ExifOrientationTest` 8/8 ve `LandmarkMapperTest` 12/12; toplam **20 test, 0 hata/başarısızlık**. `gradlew.bat assembleDebug`: **BUILD SUCCESSFUL**. `gradlew.bat compileDebugAndroidTestKotlin`: **BUILD SUCCESSFUL**. Enstrümantasyon testleri bu saf Kotlin davranış değişikliğinde yeniden çalıştırılmadı; önceki 4 cihaz sentetik testi ayrı kayıt olarak geçerlidir.
+- Tarama: `app/src/main` içinde sahte ölçüm/yer tutucu yok; harf duyarsız `TODO` aramasının `.toDouble()` içindeki `toDo` alt dizisi nedeniyle eşleşmeleri gerçek TODO olarak yorumlanmadı. Manifestte INTERNET izni yok.
+- Telefon doğrulaması: Yapılmadı. CameraX/MediaPipe akışı ve EXIF'i/ayna bilgisini gösteren doğrulama ekranı henüz bulunmuyor; `includesMirror` ile model indeks davranışı gerçek yüz üzerinde test edilmedi.
+- Kararlar / açık sorular / sorunlar: Çıkarım sınırı kaydedildi: resmi MediaPipe belgesi subject-relative blendshape taraflarının mirrored inputta döndüğünü söyler, ama 468/473 landmark kimliklerinin aynalı bitmapte nasıl davrandığını doğrudan belirtmez. Bu yüzden bayrak uygulandı; aynasız kayıt ve gerçek fotoğraftaki 468/473 tarafı kullanıcıyla doğrulanana kadar M1 Bitti değil.
+- Commit: Bu kod, test ve PROGRESS değişikliği WIP olarak commit edilecek; push yapılmadı.
+
+### 2026-11-14 05:30 — Codex GPT-6 — Handedness belirsizliğini ve zorunlu parametreyi kaydetme
+- Yapılanlar: `imageIsMirrored` parametresinin `false` varsayılanı kaldırıldı; tüm test çağrıları artık değeri açıkça veriyor. KDoc'ta bu değer gerçek, EXIF uygulanmış bitmap'in özneye göre aynalılığını ifade eder ve yalnız EXIF'ten türetilemeyeceği belirtildi. Claude'un yeni değerlendirmesine göre 468/473 adlandırması PROGRESS'te kesin biyolojik taraf kaynağı sayılmayacak; `eyeOfIndex468` null kalacak.
+- Değişen dosyalar: `vision/LandmarkMapper.kt`, `LandmarkMapperTest.kt`, PROGRESS'teki durum, karar, açık soru ve sonraki adımlar.
+- Derleme/test sonucu: Bu kaydın yazıldığı sırada birim test ve derleme çalıştırılıp başarılı olmuştu; cihaz enstrümantasyonu ve son gerçek sayı raporu henüz bekleniyor.
+- Telefonda doğrulama: Gerçek yüz/iris eşlemesi ve her kamerada R+EXIF testi yapılmadı.
+- Kararlar / Açık sorular / sorunlar: `includesMirror` sadece EXIF transform özelliğidir; gerçek bitmap handedness'i değildir. Seçili CameraX API'sinde ön kayıt aynasını kapat ve her kamera için R yönü + EXIF değerini kaydet. EXIF aynası pikselde uygulanmış olabileceğinden bunu dosya etiketi tek başına çözemez. UI/CameraX çağrı yeri henüz yok.
+- Commit: Bu kod ve kayıt WIP commit'ine alınacak; push yapılmadı.
+
+### 2026-11-14 05:31 — Codex GPT-6 — Zorunlu handedness girdisi ve telefon sentetik testleri
+- Yapılanlar: `imageIsMirrored` parametresi için sessiz varsayılan kaldırıldı; testlerde her çağrı `true`/`false` değerini açık geçiriyor. Önemli uyarı KDoc'a eklendi: bu değer gerçek bitmap yönünü belirtir, `includesMirror` tek başına bunun kaynağı değildir.
+- Derleme/test sonucu: `gradlew.bat testDebugUnitTest`: **BUILD SUCCESSFUL**, `ExifOrientationTest` 8 ve `LandmarkMapperTest` 12; toplam **20/20 geçti, 0 hata**. `gradlew.bat assembleDebug`: **BUILD SUCCESSFUL**. `gradlew.bat compileDebugAndroidTestKotlin`: **BUILD SUCCESSFUL**. Xiaomi 22101316G'ye iki test APK'sı ADB ile kuruldu: ikisi de `Success`; AndroidJUnitRunner `OrientationPixelPlacementTest` 1 ve `OrientedImageLoaderInstrumentedTest` 3 çalıştırdı: **OK (4 tests)**.
+- Telefonda doğrulama: Sentetik test APK'ları gerçek Xiaomi cihazında geçti. Gerçek yüz fotoğrafı, ön/arka kamera R testi, EXIF değeri ve 468/473 göz ataması yapılmadı; uygulamada kamera/debug ekranı yok.
+- Kararlar / açık sorular / sorunlar: Eski kaynaklardaki 468/473 sol-sağ adlandırması kesin karar sayılmıyor. Google'ın kaynak adları ile farklı örnek/yorumlar ve ayna giriş etkisi karışabileceğinden `eyeOfIndex468` null kalır; kişi gözlemlerinden sonra doldurulabilir. Kamera/Face Landmarker akışı çağrıyı her zaman explicit handedness ile yapmalı.
+- Commit: Kod, testler ve bu kayıt WIP commit'iyle kaydedilecek; push yapılmadı.
+
+### 2026-11-14 05:33 — Codex GPT-6 — Test zamanı notu düzeltmesi
+- Düzeltme: 05:30 girdisindeki "birim test ve derleme çalıştırılıp başarılı olmuştu" ifadesi, `imageIsMirrored` zorunlu parametre değişikliğinden sonraki sonuçları anlatmıyordu ve zamanlaması belirsizdi. Zorunlu parametre değişikliğinden sonra test/derleme/cihaz testleri gerçekten 05:31 girdisinde listelenen komutlarla çalıştırıldı; 20 birim, 4 sentetik cihaz testi ve derlemeler o zaman başarılı oldu.
+- Değişen dosyalar: PROGRESS.md.
+- Kod/test sonucu: Bu düzeltme yalnız kayıt içindir; kod/test yeniden çalıştırılmadı.
+- Commit: Dokümantasyon düzeltmesi commit edilecek; push yapılmadı.
+
+### 2026-11-14 05:37 — Codex GPT-6 — CameraX ve MediaPipe bağımlılıkları
+- Yapılanlar: Resmi AndroidX sürüm notlarında CameraX 1.6.2 stable olarak doğrulandı. Google Maven `tasks-vision/maven-metadata.xml` çıktısında en son/release MediaPipe Tasks Vision 1.2.3 (`lastUpdated` 2026-11-11) doğrulandı. `app/build.gradle.kts`'e CameraX core, camera2, lifecycle ve view 1.6.2; `com.google.mediapipe:tasks-vision:1.2.3` eklendi. `cameraXVersion` tek sabitinden sürümler pinlendi. Kamera API'si, capture ayarı, kamera akışı ve model dosyası henüz eklenmedi.
+- Değişen dosyalar: `app/build.gradle.kts`, `PROGRESS.md`.
+- Bağımlılık çözümlemesi: Gradle `debugRuntimeClasspath` CameraX'in dört modülünü 1.6.2 ve MediaPipe Tasks Vision'ı 1.2.3 olarak çözdü.
+- Derleme/test sonucu: `gradlew.bat assembleDebug`: **BUILD SUCCESSFUL** (36 task; MediaPipe native `.so` dosyaları strip edilemediği için olduğu gibi paketlendi). `gradlew.bat testDebugUnitTest`: **BUILD SUCCESSFUL**, mevcut 20 birim test. `gradlew.bat compileDebugAndroidTestKotlin`: **BUILD SUCCESSFUL**. Cihazda çalışma bu adımın kapsamı değildi; kamera ekranı/Face Landmarker asset'i yok.
+- Telefon test planı: Sağ göze renkli işaret/"SAĞ" kartı koy; göz kapatma yöntemini kullanma. Hafif eğik başla tekrar et. Her kamera ve telefon yönü için EXIF, `includesMirror`, R okunması ve 468 tarafı tablosu doldurulacak. Yalnızca kullanıcı kendi yüzünü kullanacak; fotoğraflar cihaz/bilgisayarda kalacak, repoya/buluta/sohbete yüklenmeyecek.
+- Sonraki adım: Kullanıcı Claude'a doğrulama ekranını yazdırabilir. Ekran `cameraFacing`, EXIF, `includesMirror` ve landmark overlay'i göstermeli; geçici elle handedness seçimi ölçüm sonucuna bağlanmamalı. Kalıcı ayna tablosu gerçek R testleri sonrası eklenebilir. M1/Faz 2 Bitti değil.
+- Kaynaklar: https://developer.android.com/jetpack/androidx/releases/camera ; https://dl.google.com/dl/android/maven2/com/google/mediapipe/tasks-vision/maven-metadata.xml ; https://developers.google.com/edge/mediapipe/solutions/setup_android
+- Commit: Bağımlılık ve bu PROGRESS kaydı WIP/entegrasyon commit'iyle kaydedilecek; push yapılmadı.
+
+### 2026-11-14 05:39 — Codex GPT-6 — Bağımlılıklar sonrası Xiaomi sentetik testleri
+- Yapılanlar: Bağımlılıklar eklendikten sonra debug ve androidTest APK'ları Xiaomi 22101316G'ye ADB ile tekrar kuruldu; iki kurulum da `Success`.
+- Test sonucu: AndroidJUnitRunner `OrientationPixelPlacementTest` 1 ve `OrientedImageLoaderInstrumentedTest` 3 çalıştırdı; **OK (4 tests)**. Bu testler eski sentetik piksel/loader testleridir; kamera çekim akışı, MediaPipe inference veya gerçek yüzü test etmez.
+- Değişen dosyalar: Bu ek doğrulama sonucu PROGRESS'e eklendi.
+- Telefon doğrulaması: Cihazdaki APK testleri sentetikti. R, EXIF davranışı ve gerçek göz noktaları kullanıcı tarafından henüz kontrol edilmedi.
+- Commit: Önceki bağımlılık girdisiyle birlikte aynı commit'e alınacak; push yapılmadı.
+
+### 2026-11-14 06:02 — Codex GPT-6 — Claude Sonnet 5.5 kamera/doğrulama akışı entegrasyonu
+- Yapılanlar: Claude'un `FaceLandmarkerRunner`, geçici `VerificationScreen`, `VerificationLogic` ve birim testleri entegre edildi. `IrisDebugOverlay` yüz yokken de fotoğrafı göstermek için nullable merkez kabul ediyor. CAMERA runtime izni eklendi; INTERNET izni eklenmedi. Uygulama başlangıcı geçici doğrulama ekranını açıyor. PROJECT_SPEC'te belirtilen resmi MediaPipe `face_landmarker.task` asset'i indirildi (3,758,596 bayt; SHA-256 `64184E229B263107BC2B804C6625DB1341FF2BB731874B0BCC2FE6544E0BC9FF`). Fotoğraf `cacheDir` altında geçici tutuluyor ve ekran kapanınca siliniyor.
+- Kaynak/model varsayımları: Claude, MediaPipe Tasks Vision 1.2.3'ün 0.10.x bildiği API ile uyumunu varsaymıştı; derleme API'leri doğruladı. `awaitInstance(context)` CameraX 1.6.2 ile derlendi. CameraX resmi Metadata API'si ve kaynak kodu, yatay yansıtma bilgisinin kaydedilmiş resim yönüne/EXIF'e dahil edilebildiğini gösteriyor; bunun Xiaomi'de gerçek R/piksel sonucunu verdiği henüz kanıtlanmadı. `numFaces=1`; görüntüde ikinci yüz varsa işlenmiyor. Güven eşikleri MediaPipe varsayılanı, ayarlanmamış.
+- Değişen dosyalar: `AndroidManifest.xml`, `MainActivity.kt`, `vision/IrisDebugOverlay.kt`, yeni `vision/FaceLandmarkerRunner.kt`, yeni `ui/debug/VerificationLogic.kt`, yeni `ui/debug/VerificationScreen.kt`, yeni `VerificationLogicTest.kt`, `assets/face_landmarker.task`, `PROGRESS.md`.
+- Derleme/test sonucu: İlk Gradle çağrısı JDK ve SDK çevre yolları bu oturumda atanmadığından başlamadı. `JAVA_HOME=C:\Program Files\Android\Android Studio\jbr` ve `ANDROID_HOME=C:\Users\ronit\AppData\Local\Android\Sdk` ile son kaynakta `gradlew.bat assembleDebug`: **BUILD SUCCESSFUL**. `gradlew.bat testDebugUnitTest`: **BUILD SUCCESSFUL**, XML sonuçlarında ExifOrientation 8, VerificationLogic 3, LandmarkMapper 12; toplam **23 test, 0 failure/error**.
+- Telefonda: ADB `scy9ovlrv4ijln75` (`device`), APK kurulumu `Success`, MainActivity başlatma komutu başarılı. Kullanıcıdan henüz ekranı görüp kamera iznini verme/akışı gözle doğrulama teyidi gelmedi. Gerçek yüz fotoğrafı çekilip asistan tarafından paylaşılmadı.
+- Açık doğrulama: Dik/yatay tutuşta ön/arka kamera; EXIF ve R yönü; 468/473 noktalarının işaretli gerçek gözlere oturması. Bu teyit gelene kadar M1 ve Faz 2 tamamlanmadı, `eyeOfIndex468` null. Ekrandaki gözlemler ölçüm atamasına bağlı değil.
+- Bilinen sınırlama: İki yüzden yalnız ilki kullanılıyor. Yüksek çözünürlüklü bitmap'ler yeniden çekimde açıkça geri dönüştürülmüyor; tekrarlı çekimde bellek kullanımı kullanıcı doğrulamasında gözlenmeli ve gerekirse Claude'a düzeltme için geri bildirilmeli. Ekran lifecycle bağını `ComponentActivity` cast'i ile alıyor; mevcut giriş Activity'si ComponentActivity.
+- Kaynaklar: https://developer.android.com/reference/androidx/camera/core/ImageCapture.Metadata ; https://android.googlesource.com/platform/frameworks/support/+/refs/heads/androidx-main/camera/camera-core/src/main/java/androidx/camera/core/ImageCapture.java ; model: https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+- Commit: Derleme/test başarıyla tamamlandıktan sonra görev commit edildi; push yapılmadı.
+
+### 2026-11-14 05:59 — Codex GPT-6 — Xiaomi'de fotoğraf sonrası çökme düzeltmesi
+- Kullanıcı bildirimi: Arka kamerayı açıp R harfini göstererek fotoğraf çekti; ekranda “İşleniyor” gördükten sonra uygulama kapandı.
+- İnceleme: ADB DropBox `data_app_crash` kaydında üç aynı çökme bulundu. Hata `IllegalArgumentException: cannot use a recycled source in createBitmap`, `IrisDebugOverlay.kt:47`; çağrı zinciri `ReadyContent`/`IrisDebugOverlay`. Face Landmarker çalıştırıcısı `BitmapImageBuilder` ile ekranın kullandığı aynı bitmap'i sarıyor ve `mpImage.close()` sonrası kaynak bitmap geçersiz kalıyor. Google MPImage API'si `close()` ile içerilen depolamayı serbest bıraktığını, BitmapImageBuilder'ın verilen bitmap'ten MPImage oluşturduğunu belgeliyor. Bu nedenle kaynak fotoğrafı korumak için ayrı bir ARGB_8888 inference kopyası oluşturuluyor ve MPImage kapandıktan sonra bu kopya serbest bırakılıyor.
+- Değişen dosya: `app/src/main/java/com/pupilla/pupillaodev/vision/FaceLandmarkerRunner.kt`, bu günlük ve durum alanları.
+- Derleme/test: Düzeltme sonrası `gradlew.bat testDebugUnitTest`: **BUILD SUCCESSFUL**, mevcut **23 test**; `gradlew.bat assembleDebug`: **BUILD SUCCESSFUL**. Güncel APK ADB ile yeniden kuruldu (`Success`) ve MainActivity başlatıldı.
+- Telefon doğrulaması: Kullanıcı düzeltme sonrası henüz yeni fotoğraf çekmedi; hata giderildiği gerçek cihazda teyit edilmiş değildir. M1/Faz 2 tamamlanmadı.
+- Kaynaklar: https://developers.google.com/edge/api/mediapipe/java/com/google/mediapipe/framework/image/MPImage ; https://developers.google.com/edge/api/mediapipe/java/com/google/mediapipe/framework/image/BitmapImageBuilder
+- Commit: Düzeltme commit edilecek; push yapılmadı.
+
+### 2026-11-14 06:04 — Codex GPT-6 — Düzeltme sonrası kullanıcı cihaz sonucu
+- Kullanıcı yeni APK'da çekim yaptıktan sonra ekrana bakmamı istedi. ADB ekranında uygulama `MainActivity` resumed ve süreç çalışır durumdaydı; capture sonucu ekranda gösterildi, crash yok.
+- Ekrandan okunan kayıt: `Kamera=ÖN | Ekran dönüşü=0° | EXIF=1 (NORMAL) | includesMirror=false | R testi=R doğru okunuyor (aynasız) | 468=468 (kırmızı) benim SAĞ gözümde`. 468 ve 473 noktaları için ekranda `görüntü içinde: true` yazıyor; bu değer, noktaların iris merkezinde olduğunu kanıtlamaz.
+- Kamera uyuşmazlığı: Kullanıcı önce arka kamera kullandığını bildirdi; sonuç ekranı `Kamera: ÖN` yazıyor. Gerçek arka kamera sonucu gibi kaydedilmedi; kullanıcının sonraki adımda ön/arka seçimini ve etiketi yeniden kontrol etmesi gerekiyor.
+- Gizlilik: Yalnızca ekran üzerindeki metaveri okundu; görüntü depoya veya sohbete eklenmedi. İnceleme için alınan yerel geçici ekran görüntüsünün içeriği boşaltıldı.
+- M1/Faz 2: Crash düzeltmesi kullanıcı çekiminde doğrulandı. Gerçek R yönü ve 468/473 overlay yerleşimi kullanıcıyla doğrulanmalı; 468 sağ göz gözlemi geçici, kalıcı atama yapılmadı.
+- Commit notu: 05:59'daki bitmap yaşam döngüsü düzeltmesi `0d92aca` (`Fix bitmap lifetime after face detection`) commit'iyle kaydedildi; push yapılmadı.
+
+### 2026-11-14 06:08 — Codex GPT-6 — Güncel telefon ekranının incelenmesi
+- Kullanıcı ekranı yeniden incelememi istedi. ADB ekran görüntüsünde `MainActivity` ön planda ve uygulama çalışıyor; capture sonucu ekranda, yeni çökme yok.
+- Ekran verisi: `Kamera: ARKA`; ekran dönüşü `0°`; EXIF `1 (NORMAL)`; `includesMirror=false`; dik bitmap `3072 x 4096 px`; 468 `(1341.2, 1917.3)` px ve 473 `(1810.0, 1939.7)` px, ikisi de görüntü içinde. Overlay'de kırmızı nokta görüntünün sol gözünde, mavi nokta sağ gözünde ve ikisi de iris bölgesine yakın görünüyor. Anatomik tarafı kullanıcı yanağındaki işaretle teyit etmeli.
+- R kağıdı/harfi mevcut karede görünmüyor; bu nedenle bu arka kamera denemesi R ayna testi sayılmadı. Kullanıcıya R'yi kadraja alarak yeniden çekmesi ve sonuç ekranında R gözlemini seçmesi bildirilmeli.
+- Gizlilik: Yalnızca ekran yerel incelendi; görüntü depoya/sohbete eklenmedi. Geçici ekran görüntüsü dosyasının içeriği boşaltıldı.
+- Önceki ekran UI'da ÖN, güncel ekran ARKA bildiriyor; en son kameranın etiketi kullanıcı tarifine uyumlu. M1/Faz 2 hâlâ tamamlanmadı; arka kamerada R testi ve kullanıcı anatomi teyidi açık.
+
+### 2026-11-14 06:10 — Codex GPT-6 — Kullanıcının iris tarafı teyidi
+- Kullanıcı açıkça bildirdi: ön ve arka kamera çekimlerinde kırmızı 468 her zaman kendi sağ gözünde, mavi 473 her zaman kendi sol gözünde görünüyor.
+- Düzeltme: Önceki ekran yanıtındaki görsel sol/sağ yorumu anatomik taraf gibi sunulmaya yakındı; kullanıcının kendi sağ/sol gözlemine göre kayıt düzeltildi. Son arka görüntüde 468 kadrajın solunda, 473 sağında durması kullanıcı anatomik taraf teyidiyle uyumludur.
+- Doğrulama sonucu: `eyeOfIndex468` eşlemesi (468=özne sağı, 473=özne solu) kullanıcı gözlemiyle teyit edildi; bu kod/kalibrasyon tablosuna uygulanması için arka kameradaki R testi ve ayna durumu ayrı kaydedilmeli. `includesMirror=false` tek başına gerçek bitmap aynasızlığını kanıtlamaz.
+- Açık kalanlar: Arka kamerada R harfinin dik kayıtta doğru/ters görünmesi; yatay çekimlerin EXIF/R sonucu. Bu nedenle M1/Faz 2 henüz tüm kriterleriyle tamamlanmış değil.
+
+### 2026-11-14 06:13 — Codex GPT-6 — Arka kamera R karesinin ekran incelemesi
+- Kullanıcı arka kamerayla R fotoğrafı çekti ve ekranı incelememi istedi. Güncel ADB ekranında `MainActivity` ön planda ve uygulama çalışır durumda; fotoğraf sonuç ekranında gösteriliyor, crash yok.
+- Görünen değerler: `Kamera: ARKA`; ekran dönüşü `0°`; EXIF `1 (NORMAL)`; `includesMirror=false`; bitmap `3072 x 4096 px`; yüz bulunmadı (kâğıt karesinde beklenen). Kaydedilmiş bitmap içindeki R, dik ve normal biçimde okunuyor; R aynalı görünmüyor.
+- Uygulamanın gözlem chip'inde `Seçilmedi` hâlâ seçili. Kullanıcı “R doğru okunuyor (aynasız)” chip'ine dokunursa ekrandaki kayıt satırı bu gözlemi içerir. `PROGRESS` tablosunda R gözlemi ekran incelemesi olarak not edildi; uygulama seçimi henüz kullanıcı tarafından tamamlanmadı.
+- Gizlilik: Fotoğraf yalnızca telefonda/uygulama önbelleğinde kaldı; ekran yakalama dosyasının içeriği boşaltıldı, fotoğraf repoya veya sohbete eklenmedi.
+- M1 durumu: Arka kamera dikey R gözlemi doğru/upright. Ön/arka yatay çekimler ve ön kamera EXIF/R tablosu tamamlanmadı; M1/Faz 2 henüz bitmiş değil.
+
+### 2026-11-14 06:15 — Codex GPT-6 — Arka kamera R gözlemi uygulamada seçildi
+- Kullanıcı “seçimi yaptım” dedi; güncel ekranda `R doğru okunuyor (aynasız)` chip'i seçili, `Seçilmedi` artık seçili değil. PROGRESS kayıt satırı: `Kamera=ARKA | Ekran dönüşü=0° | EXIF=1 (NORMAL) | includesMirror=false | R testi=R doğru okunuyor (aynasız) | 468=468 (kırmızı) benim SAĞ gözümde`.
+- Uygulama hâlâ açık ve capture sonucu ekranda; yeni crash yok. Kâğıt karesinde “Yüz bulunamadı” normal; bu çekim yalnız R yön testiydi.
+- Yön tablosunda bu arka kamera dikey örneği tamamlandı. Yatay çekimler ve ön kamera yön karşılaştırmaları eksik; M1/Faz 2 açık.
+- Gizlilik: Yalnızca ekrandaki metin okundu; geçici ekran görüntüsü içeriği boşaltıldı; fotoğraf depoya/sohbete eklenmedi.
+
+### 2026-11-14 06:17 — Codex GPT-6 — Yatay arka kamera yön denemesi
+- Kullanıcı telefonu yatay tutup arka kamerayla çekim yaptığını söyledi. Güncel ekran: `Kamera: ARKA`; ekran dönüşü `0°`; EXIF `1 (NORMAL)`; `includesMirror=false`; dik bitmap `3072 x 4096 px`; yüz bulunamadı (R kağıdı için beklenen).
+- Fotoğraftaki el yazısı R yana dönük görünüyor. R seçimi `Seçilmedi`; “doğru” ya da “aynalı” seçeneklerinden biri seçilmedi, çünkü yana dönük görüntüyü bu iki seçenek doğru ifade etmiyor.
+- Yorum/sınır: Kullanıcı cihazı yatay tuttu; Android display rotation 0° kaldığı için CameraX'e 0° targetRotation verilmiş olması olasıdır. Bu, otomatik döndürme sistem ayarı kapalı olduğu ihtimalini düşündürür; henüz doğrulanmadı. Otomatik döndürme açıkken yeniden denenecek. Hata sürerse capture orientation sensor akışı Claude'a inceletilecek; M1 kritik kodu Codex tarafından sessizce değiştirilmeyecek.
+- Gizlilik: Yalnız ekran yerel incelendi, ekran görüntüsü içeriği boşaltıldı; R kağıdı depoya/sohbete eklenmedi.
+- Faz durumu: Arka dikey R satırı geçerli; yatay yön doğrulanmadı. M1/Faz 2 tamamlanmadı.
+
+### 2026-11-14 06:23 — Codex GPT-6 — Otomatik döndürme açık arka kamera yatay çekimi
+- Kullanıcı otomatik döndürmeyi açıp arka kamerayla yeni yatay fotoğraf çekti. Fotoğraf dosyasının uygulama önbelleğindeki değiştirilme saati `06:20`; bu, önceki 06:17 çekiminden sonra oluşturulduğunu doğruluyor.
+- Ekran tazeliği: screenshot durum çubuğu `06:23`, ADB cihaz saati `06:23:54`; ekran güncel. 06:21 sonuç ekranında kamera ARKA, ekran dönüşü 90°, EXIF 1 (NORMAL), `includesMirror=false`, bitmap 4096x3072 ve iris/yüz bulunamadı (kâğıt karesi). 06:23 ekranında R'nin tamamı görünüyor ve dik/upright yönde.
+- Seçim: Bu yeni yatay çekim için R gözlem chip'i 06:21 ekranında `Seçilmedi` idi; kullanıcıdan `R doğru okunuyor (aynasız)` seçimini yapması bekleniyor. Fotoğraf kağıt içeriyor; yüz verisi yok.
+- Gizlilik: Yalnızca ekran ve cache dosya zamanı kontrol edildi; fotoğraf indirilmedi veya repoya/sohbete konmadı. Geçici ekran yakalama dosyası içeriği boşaltıldı.
+- Faz durumu: Arka kamera yatay R görüntüsü yön açısından doğru; bu gözlem uygulamada seçilip kaydedilince satır tamamlanır. Ön kamera yatay kombinasyonu hâlâ açık, M1/Faz 2 tamamlanmadı.
+
+### 2026-11-14 06:33 — Codex GPT-6 — Ön kamera dikey R testi
+- Kullanıcı, ön kameranın canlı önizlemesinde R'nin ters; fotoğraf çekildikten sonraki görüntüde R'nin düz olduğunu bildirdi. Bu, preview aynasının kaydedilmiş fotoğrafa taşınmadığıyla uyumludur; ölçüm kaydedilen fotoğraf üzerinde yapılır.
+- Güncel ekran doğrulaması: durum çubuğu 06:33; ADB cihaz saati 06:33:21. Ekranda `Kamera: ÖN`, dönüş `0°`, EXIF `1 (NORMAL)`, `includesMirror=false`, dik bitmap `1728 x 2304 px`, `Yüz bulunamadı` (kağıt/ekran içeriği için beklenen). R normal yönde.
+- Kullanıcı “seçtim” dedikten sonra güncel ekranda `R doğru okunuyor (aynasız)` seçeneği seçili görüldü. Aynı ekranda 468 göz seçimi `Seçilmedi`; bu karede yüz/iris olmadığından bu R testi 468 tarafı için kanıt sayılmaz.
+- Değişen dosyalar: `PROGRESS.md`. Kod değişmedi; bu doğrulama adımında derleme/otomatik test çalıştırılmadı.
+- Gizlilik: Ekran yalnızca yerel incelendi; fotoğraf depoya eklenmedi. Geçici ekran görüntüsü kullanıcı Temp klasöründe.
+- M1/Faz 2: Ön kamera dikey R yön gözlemi ve UI seçimi tamam. Arka kamera yatay UI seçimi teyit edilmedi; genel kabul hâlâ açık.
+
+### 2026-11-14 06:37 — Codex GPT-6 — Arka kamera yatay R seçimi
+- Kullanıcı, arka kamerayla yatay çekim yapıp sonucu seçtiğini bildirdi. Yeni cache dosyasının zamanı `2026-11-14 06:37`; ADB ekran yakalama zamanı 06:37:37, cihaz saati 06:37:35 ve durum çubuğu 06:37; ekran güncel.
+- Ekran verisi: `Kamera: ARKA`, ekran dönüşü `90°`, EXIF `1 (NORMAL)`, `includesMirror=false`, dik bitmap `4096 x 3072 px`, yüz bulunamadı (R kağıdı için beklenen). `R doğru okunuyor (aynasız)` seçeneği seçili; fotoğrafın R kısmı ekran kaydırma konumu nedeniyle bu yakalamada görünmüyor, gözlem kullanıcı seçimine dayanıyor.
+- Değişen dosyalar: `PROGRESS.md`. Kod değişmedi; derleme/otomatik test çalıştırılmadı.
+- Gizlilik: Fotoğraf cihazın uygulama önbelleğinde; depoya/sohbete eklenmedi. Geçici ekran yakalama Temp klasöründe.
+- M1/Faz 2: Arka kamera yatay satırı seçildi. Ön kamera yatay satırının uygulama seçimi açık; M1 ve Faz 2 henüz tamamlanmadı.
+
+### 2026-11-14 06:40 — Codex GPT-6 — Ön kamera yatay R seçimi ve yön tablosu kapanışı
+- Kullanıcı ön kamerayla yatay fotoğraf çekip “R doğru okunuyor (aynasız)” seçtiğini bildirdi. Ekran yakalama saati `06:39`, ADB saati `06:39:31`, uygulama cache fotoğrafı `06:39`; çekimin güncel olduğunu doğruluyor.
+- Ekran verisi: `Kamera: ÖN`, ekran dönüşü `90°`, EXIF `1 (NORMAL)`, `includesMirror=false`, dik bitmap `2304 x 1728 px`, `Yüz bulunamadı` (R kağıdı için beklenen); “R doğru okunuyor (aynasız)” seçili.
+- Kullanıcı açıkça bildirdi: ön/arka kamerada dikey/yatay yapılan testlerin hiçbirinde kaydedilmiş fotoğraftaki R ters görünmedi; tüm kaydedilmiş R'ler doğru okundu. Ön kamera canlı önizlemesindeki ters R çekim sonrası fotoğrafta düz. Dört kombinasyonun UI seçimi tamamlandı.
+- Değişen dosya: `PROGRESS.md`; kod değişmedi, bu doğrulama için derleme/otomatik test çalıştırılmadı. Gizlilik: R test fotoğrafları depoya veya sohbete eklenmedi.
+- Faz 2 kabulü telefonda karşılandı: gerçek fotoğraf çekildi, doğru yönlü sonuç görüntüsü yüklendi. Faz 3 devam ediyor; gerçek yüzde iris noktalarının göz ortasına yerleşmesi kabulü kullanıcıyla kontrol edilmeli.
+
+### 2026-11-14 06:47 — Codex GPT-6 — Yatay kamera önizlemesi taşma düzeltmesi
+- Kullanıcı, otomatik döndürme açıkken telefonu yana çevirince kamera önizlemesinin ekrana sığmayıp büyüdüğünü bildirdi. İnceleme: `VerificationScreen` içindeki `PreviewView` her yönde sabit `fillMaxWidth().aspectRatio(3f/4f)` alıyordu; yatayda dikey oran nedeniyle çok yüksek yer kaplıyordu.
+- Düzeltme: `PreviewView` `FIT_CENTER` kullanıyor. Yatay UI'da preview alanı ekran yüksekliğinin %72'siyle sınırlandırıldı, 4:3 yatay görünümle ortalandı; kamera düğmeleri yanında dikey dizildi. Dikey yerleşim önceki 3:4 düzeninde kaldı. Dosya: `app/src/main/java/com/pupilla/pupillaodev/ui/debug/VerificationScreen.kt`.
+- Derleme: İlk `assembleDebug` denemesi eksik `fillMaxSize` import'u ve `maxHeight` kapsam çakışması nedeniyle başarısız oldu; ikisi düzeltildi. Son `assembleDebug`: **BUILD SUCCESSFUL** (36 task; 4 executed, 32 up-to-date). Birim testleri bu UI düzeltmesi için çalıştırılmadı.
+- Cihaz: APK `adb install -r` ile `Success` kuruldu, uygulama açıldı ve `MainActivity` resumed. Son ekran saati 06:47, ADB saati 06:47:47; ekran çözünürlüğü 1080x2400 ve o an dikey. Bu yüzden yatay önizleme yerleşimi gerçek telefonda henüz doğrulanmadı; kullanıcıdan telefonu yatay tutarak önizleme/düğme sığmasını teyit etmesi bekleniyor.
+- Faz 2 bu fiziksel yatay kontrol tamamlanana kadar `Devam ediyor`; fotoğraflar ve kullanıcı verisi depoya eklenmedi.
+
+### 2026-11-14 06:56 — Codex GPT-6 — Yatay sonuç fotoğrafı ve seçim paneli düzeni
+- Kullanıcı ek olarak çekim sonrası sonucun fazla büyük olduğunu ve test seçiminin aşağıda kaldığını bildirdi. Yatay sonuç görünümünde canlı preview gizleniyor; fotoğraf sol tarafta daha küçük bir sınırlı alanda, bilgiler ve test seçenekleri sağdaki daha geniş ve kaydırılabilir panelde gösteriliyor. Sağ panel alanı artırıldı; ekran yüksekliğinin %58'ine kadar görsel, %88 yüksekliğinde sonuç satırı.
+- `assembleDebug`: **BUILD SUCCESSFUL** (36 task, 4 executed). APK `adb install -r`: **Success**; MainActivity açıldı. `testDebugUnitTest` çalıştırılmadı (bu görevde yalnız UI düzeni değişti).
+- Kullanıcı “oldu” diyerek sonucu teyit etti. Güncel ekran: durum çubuğu 06:56, ADB 06:56:41; cache fotoğraf zamanı 06:56. Yatay ekranda fotoğraf solda sınırlı, EXIF/kamera ve R seçimleri sağda görünür. R chip'i bu son UI kontrol karesinde `Seçilmedi`; bu kare kamera önizleme/sonuç yerleşim kontrolü olarak tutuluyor, yön test tablosuna eklenmiyor.
+- Değişen dosyalar: `app/src/main/java/com/pupilla/pupillaodev/ui/debug/VerificationScreen.kt`, `PROGRESS.md`. Fotoğraf depoya eklenmedi.
+- Faz 2 kullanıcı telefonunda tamamlandı; Faz 3 (gerçek yüzde iris merkezlerinin yerleşimi) açık.
+
+### 2026-11-14 07:02 — Codex GPT-6 — İlk gerçek yüz/iris karesi
+- Tazelik doğrulaması: ekran durum çubuğu `07:02`, ADB cihaz saati `07:02:52`, `cache/verification_capture.jpg` zamanı `2026-11-14 07:02`.
+- Sonuç ekranı `Kamera: ARKA`, dönüş `0°`, EXIF `1 (NORMAL)`, `includesMirror=false`, bitmap `3072 x 4096 px`; MediaPipe “Yüz bulunamadı” yerine 468/473 koordinatlarını üretti ve ikisini de görüntü içinde işaretledi.
+- Yerel ekran görüntüsünde kırmızı 468 ve mavi 473 noktaları ilgili iris bölgelerinin merkezine yakın görünüyor; bu yalnızca modelin görsel ön incelemesidir, kullanıcıdan merkezleme kabulü henüz alınmadı. Nokta koordinatları PROGRESS'e kaydedilmedi. Fotoğraf uygulamanın özel cache'inde; repoya veya kullanıcı sohbetine eklenmedi.
+- Kod değişmedi; derleme/otomatik test çalıştırılmadı. Ekran yakalama dosyası inceleme sonrası Temp'ten silindi.
+- Faz 3/M1: Gerçek yüzde inference başarılı; göz merkezi yerleşimi kullanıcı teyidi bekliyor. Bir sonraki M3 kapsamı (yaw/pitch/roll ve kalite kapıları) kritik modüldür; Claude Sonnet 5.5'e devredilecek, Codex kod yazmayacak.
