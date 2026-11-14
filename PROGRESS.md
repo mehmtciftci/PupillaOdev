@@ -1,5 +1,5 @@
-Warning: truncated output (original token count: 36541)
-Total output lines: 822
+Warning: truncated output (original token count: 36647)
+Total output lines: 823
 
 # PROGRESS.md — Devir Günlüğü
 
@@ -350,8 +350,7 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 - Yarım kalanlar: Faz 0'dan devam; GitHub Private remote ve boş uygulamanın telefonda açılması.
 - Kararlar / Açık sorular / Sorunlar: Kritik modül politikası karar günlüğüne eklendi. `KRITIK_MODULLER.md`'ye dokunulmadı.
 
-### 2026-11-14 03:52 — Codex masa…6541 tokens truncated…bat assembleDebug`: **BUILD SUCCESSFUL**. `gradlew.bat compileDebugAndroidTestKotlin`: **BUILD SUCCESSFUL**. Xiaomi 22101316G'ye iki test APK'sı ADB ile kuruldu: ikisi de `Success`; AndroidJUnitRunner `OrientationPixelPlacementTest` 1 ve `OrientedImageLoaderInstrumentedTest` 3 çalıştırdı: **OK (4 tests)**.
-- Telefonda doğrulama: Sentetik test APK'ları gerçek Xiaomi cihazında geçti. Gerçek yüz fotoğrafı, ön/arka kamera R testi, EXIF değeri ve 468/473 göz ataması yapılmadı; uygulamada kamera/debug ekranı yok.
+### 2026-11-14 03:52 — Codex masa…6647 tokens truncated…n/arka kamera R testi, EXIF değeri ve 468/473 göz ataması yapılmadı; uygulamada kamera/debug ekranı yok.
 - Kararlar / açık sorular / sorunlar: Eski kaynaklardaki 468/473 sol-sağ adlandırması kesin karar sayılmıyor. Google'ın kaynak adları ile farklı örnek/yorumlar ve ayna giriş etkisi karışabileceğinden `eyeOfIndex468` null kalır; kişi gözlemlerinden sonra doldurulabilir. Kamera/Face Landmarker akışı çağrıyı her zaman explicit handedness ile yapmalı.
 - Commit: Kod, testler ve bu kayıt WIP commit'iyle kaydedilecek; push yapılmadı.
 
@@ -657,3 +656,4 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 - Yerel `main` ile GitHub `main` içindeki 50 izlenen metin dosyası karşılaştırıldı. İlk karşılaştırmada yalnız `app/src/main/AndroidManifest.xml` farklı çıktı: yerel manifestte ekran yön değişikliklerini Activity'ye ileten `configChanges` listesi vardı, uzak manifestte yoktu. Yerel dosyanın içeriği GitHub main'e aktarıldı; CAMERA izni kaldı, INTERNET izni eklenmedi.
 - Değişiklik GitHub entegrasyonuyla yapıldı; yerel çalışma ağacındaki manifest değiştirilmedi. Bir önceki 01:34 devir kaydı da GitHub main ve otomatik algılama backup dalına yansıtıldı. Son doğrulamada tüm 50 metin dosyası main ile yerel içerik olarak aynı; M1 yedeğinin kod/test dosyaları backup dalında mevcut.
 - Kullanıcı fotoğrafı/CSV/veri commit edilmedi. Kodun yerelde değişmemesi nedeniyle bu karşılaştırma için derleme/test çalıştırılmadı. Yerel Git çalışma ağacı bu görev sonunda temiz olmalı.
+- `.gitignore` altındaki `docs/` kaynak PDF'i depoda takipsiz/ignore durumda tutuldu. Dosya adı numara taşıyor ve bu oturumda PDF metin çıkarma kitaplığı bulunmadığı için içeriğindeki kişisel bilgi durumu bağımsız doğrulanamadı; GitHub'a yüklenmedi. Proje için hazırlanmış Markdown belgeleri (`AGENTS.md`, `AI.md`, `PROJECT_SPEC.md`, `PROGRESS.md`, `KRITIK_MODULLER.md`) GitHub main'de bulunuyor.
