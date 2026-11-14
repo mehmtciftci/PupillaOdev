@@ -76,9 +76,9 @@ class CardCalibrationTest {
         assertEquals(CalibrationError.INVALID_DISTANCE, e)
     }
 
-    @Test fun distanceThatOverflowsIsRejected() {
+    @Test fun hugeCoordinatesAreRejectedAsOutsideTheImage() {
         val e = failure(CardCalibration.calibrate(ImagePoint(-1e308, 0.0, space), ImagePoint(1e308, 0.0, space)))
-        assertEquals(CalibrationError.INVALID_DISTANCE, e)
+        assertEquals(CalibrationError.OUTSIDE_IMAGE, e)
     }
 
     @Test fun invalidCardWidthIsAProgrammingError() {
@@ -87,5 +87,37 @@ class CardCalibrationTest {
         assertThrows(IllegalArgumentException::class.java) { CardCalibration.calibrate(a, b, 0.0) }
         assertThrows(IllegalArgumentException::class.java) { CardCalibration.calibrate(a, b, -85.6) }
         assertThrows(IllegalArgumentException::class.java) { CardCalibration.calibrate(a, b, Double.NaN) }
+    }
+
+    @Test fun pointsOutsideTheImageAreRejectedButEdgesAreAccepted() {
+        val inside = ImagePoint(100.0, 100.0, space)
+        assertEquals(
+            CalibrationError.OUTSIDE_IMAGE,
+            failure(CardCalibration.calibrate(ImagePoint(-0.1, 100.0, space), inside)),
+        )
+        assertEquals(
+            CalibrationError.OUTSIDE_IMAGE,
+            failure(CardCalibration.calibrate(inside, ImagePoint(100.0, 3000.5, space))),
+        )
+        success(CardCalibration.calibrate(ImagePoint(0.0, 0.0, space), ImagePoint(4000.0, 3000.0, space)))
+    }
+
+    @Test fun independentLengthUsesTheCalibratedScale() {
+        // 100 mm over 200 px -> 0.5 mm/px; a 3-4-5 segment of 60 x 80 px (100 px) is 50 mm.
+        val cal = success(
+            CardCalibration.calibrate(ImagePoint(0.0, 0.0, space), ImagePoint(200.0, 0.0, space), cardWidthMm = 100.0)
+        )
+        val mm = CardCalibration.measureLengthMm(ImagePoint(10.0, 20.0, space), ImagePoint(70.0, 100.0, space), cal)
+        assertEquals(50.0, mm!!, 1e-12)
+        // The calibration segment itself reads back its own width.
+        assertEquals(100.0, CardCalibration.measureLengthMm(cal.pointA, cal.pointB, cal)!!, 1e-12)
+    }
+
+    @Test fun independentLengthRejectsInvalidPointsInsteadOfGuessing() {
+        val cal = success(CardCalibration.calibrate(ImagePoint(0.0, 0.0, space), ImagePoint(200.0, 0.0, space)))
+        val p = ImagePoint(10.0, 10.0, space)
+        assertEquals(null, CardCalibration.measureLengthMm(p, p, cal))
+        assertEquals(null, CardCalibration.measureLengthMm(p, ImagePoint(-1.0, 10.0, space), cal))
+        assertEquals(null, CardCalibration.measureLengthMm(p, ImagePoint(50.0, 10.0, ImageSpace(4000, 3000)), cal))
     }
 }
