@@ -8,6 +8,7 @@ import kotlin.math.hypot
 /** Why a card calibration could not be computed. [messageTr] is shown to the user as-is. */
 enum class CalibrationError(val messageTr: String) {
     DIFFERENT_IMAGES("İki nokta aynı fotoğrafa ait değil."),
+    OUTSIDE_IMAGE("Kart ucu fotoğrafın dışında; noktaları fotoğraf içinde işaretleyin."),
     COINCIDENT_POINTS("İki nokta aynı yerde; kartın iki farklı ucunu işaretleyin."),
     INVALID_DISTANCE("Nokta mesafesi geçersiz; ölçek hesaplanamadı."),
 }
@@ -45,7 +46,7 @@ object CardCalibration {
      * the two points are the two ends of the same long edge.
      *
      * Returns a [CalibrationResult.Failure] (never a guessed scale) when the points belong to different
-     * images (compared by [ImageSpace] identity), coincide, or the resulting scale is not a finite positive number.
+     * images (compared by [ImageSpace] identity), lie outside the image, coincide, or the resulting scale is not a finite positive number.
      * Argument order does not matter.
      *
      * @param cardWidthMm real card width; default is the ISO/IEC 7810 ID-1 value from [Config].
@@ -60,6 +61,9 @@ object CardCalibration {
         if (pointA.imageSpace !== pointB.imageSpace) {
             return CalibrationResult.Failure(CalibrationError.DIFFERENT_IMAGES)
         }
+        if (!pointA.isInsideImage || !pointB.isInsideImage) {
+            return CalibrationResult.Failure(CalibrationError.OUTSIDE_IMAGE)
+        }
         val distancePx = hypot(pointB.xPx - pointA.xPx, pointB.yPx - pointA.yPx)
         if (distancePx == 0.0) return CalibrationResult.Failure(CalibrationError.COINCIDENT_POINTS)
         if (!distancePx.isFinite()) return CalibrationResult.Failure(CalibrationError.INVALID_DISTANCE)
@@ -68,5 +72,19 @@ object CardCalibration {
             return CalibrationResult.Failure(CalibrationError.INVALID_DISTANCE)
         }
         return CalibrationResult.Success(mmPerPx, distancePx, cardWidthMm, pointA, pointB)
+    }
+
+    /**
+     * Independent length check on the calibrated photo: Euclidean distance of two image points times
+     * [CalibrationResult.Success.mmPerPx], in millimetres. Returns null (never a guess) if either point belongs
+     * to another image than the calibration, lies outside the image, the points coincide, or the value is not finite.
+     */
+    fun measureLengthMm(pointA: ImagePoint, pointB: ImagePoint, calibration: CalibrationResult.Success): Double? {
+        if (pointA.imageSpace !== calibration.imageSpace || pointB.imageSpace !== calibration.imageSpace) return null
+        if (!pointA.isInsideImage || !pointB.isInsideImage) return null
+        val distancePx = hypot(pointB.xPx - pointA.xPx, pointB.yPx - pointA.yPx)
+        if (!distancePx.isFinite() || distancePx == 0.0) return null
+        val lengthMm = distancePx * calibration.mmPerPx
+        return if (lengthMm.isFinite()) lengthMm else null
     }
 }
