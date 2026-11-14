@@ -1,5 +1,5 @@
-Warning: truncated output (original token count: 35656)
-Total output lines: 809
+Warning: truncated output (original token count: 36280)
+Total output lines: 817
 
 # PROGRESS.md — Devir Günlüğü
 
@@ -13,7 +13,7 @@ Total output lines: 809
 - **Aktif faz:** Faz 4 (Kalibrasyon) — devam ediyor; kullanıcı isteğiyle OpenCV otomatik kart algılama etkin sürümden çıkarıldı. Manuel kart işaretleme geri yüklendi; M2/M4 doğrulaması açık
 - **Kod var mı?** Evet. Kotlin + Compose iskeleti, M1 EXIF/koordinat yardımcıları, CameraX çekim akışı, MediaPipe Face Landmarker ve doğrulama ekranı mevcut. Fotoğraflar uygulama önbelleğinde geçici kullanılıyor.
 - **M1–M5 yazıldı mı?** M1 ve M3 kodları mevcut; M3 eşik seçimi hâlâ açık. Etkin depoda M2 kalibrasyon ve M4 manuel işaretleme Claude Sonnet 5.5'tan. Otomatik kart algılama aynı modelden alınmıştı, ancak kullanıcı testinde başarısız olduğu için etkin sürümden çıkarılıp yerel yedek dalında korundu. Geri yüklenen manuel sürümde 76 test geçti, derleme/telefon kurulumu başarılı. M2 PD/yükseklik ve M5 henüz yok.
-- **Son güncelleme:** 2026-11-15 01:30 (devir belgeleri ve uzak depo denetimi)
+- **Son güncelleme:** 2026-11-15 01:34 (devir belgeleri ve GitHub senkronizasyonu)
 - **Genel özet:** Faz 0–3 uygulama kabul maddeleri karşılandı; M3 kalite eşikleri ve M3 telefon eksen doğrulaması ayrı olarak açık. Otomatik kart algılama kullanıcı isteğiyle etkin sürümden çıkarıldı ve yedek dalında korunuyor. Manuel sürümde 76 test geçti, derleme başarılı ve telefona kuruldu. Kalibrasyon ekranından dönünce M1 iris işaretleri geri göründü. Kart kısa kenarı için 54,02 (+0,04), 54,32 (+0,34) ve 54,69 (+0,71) mm ölçümleri bildirildi; kabul toleransı belirlenmedi. Zoom/pan sırasında noktalar kartta kaldı. Landscape'te fotoğraf kayboluyor; 20:53 portrait ekranında fotoğraf ve köşeler geri geldi, nokta koordinatları yataydakiyle aynı kaldı. Yatay görünüm M4 testi başarısız ve açık; Faz 4/M2/M4 Bitti değil.
 
 ## SONRAKİ YZ BURADAN DEVAM ETSİN
@@ -63,7 +63,7 @@ Durum değerleri: Başlanmadı / Devam ediyor / Bitti (kabul kriteri doğruland�
 - Activity Compose: 1.13.0; AndroidX ExifInterface: 1.4.2; JUnit: 4.13.2; AndroidX Test Ext JUnit: 1.3.0; AndroidX Test Runner: 1.7.0; CameraX core/camera2/lifecycle/view: 1.6.2; MediaPipe Tasks Vision: 1.2.3
 - OpenCV: etkin uygulama bağımlılığı değil; 4.9.0 yalnız yerel backup/faz4-otomatik-kart-87f56b8 dalındaki yedek kodda bulunur
 - Face Landmarker asset: Google resmi `face_landmarker/float16/1/face_landmarker.task`, SHA-256 `64184E229B263107BC2B804C6625DB1341FF2BB731874B0BCC2FE6544E0BC9FF` (2026-11-14 indirildi; dosya 3,758,596 bayt)
-- Git: 2.56.0.windows.4; yerel dal `main`; GitHub `mehmtciftci/PupillaOdev` Private ve varsayılan dal `main`. Bu devir denetimi başında yerel HEAD `833a0f2`, GitHub main `71bf296`; Git CLI kimlik doğrulaması özel depoda `repository not found` döndürdü, bağlı GitHub entegrasyonuyla senkronizasyon bu oturumda yapılacak. Otomatik algılama yedeği başlangıçta yalnız yerel `backup/faz4-otomatik-kart-87f56b8` dalındaydı; `.gitignore` kişisel dosya kalıplarını koruyor.
+- Git: 2.56.0.windows.4; yerel dal `main`; GitHub `mehmtciftci/PupillaOdev` Private ve varsayılan dal `main`. 2026-11-15'te bağlı GitHub entegrasyonuyla güncel manuel kalibrasyon kaynakları/testleri ve PROGRESS ana dala aktarıldı; otomatik kart algılama yedeği `backup/faz4-otomatik-kart-87f56b8` uzak dalına aktarıldı. Git CLI kimlik doğrulaması özel depoda `repository not found` döndürdüğü için bu işlem GitHub bağlantısıyla yapıldı. `.gitignore` kişisel dosya kalıplarını koruyor.
 
 ---
 
@@ -350,18 +350,7 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 - Yarım kalanlar: Faz 0'dan devam; GitHub Private remote ve boş uygulamanın telefonda açılması.
 - Kararlar / Açık sorular / Sorunlar: Kritik modül politikası karar günlüğüne eklendi. `KRITIK_MODULLER.md`'ye dokunulmadı.
 
-### 2026-11-14 03:52 — Codex masaüstü — GitHub Private depo ba…5656 tokens truncated…minant işaretiyle tutarlı; atama testleri LEFT/RIGHT ve aynalı/aynasız kombinasyonlarını kapsıyor.
-- Derleme/test sonucu: `gradlew.bat testDebugUnitTest`: **BUILD SUCCESSFUL**, raporlarda `ExifOrientationTest` 8/8 ve `LandmarkMapperTest` 12/12; toplam **20 test, 0 hata/başarısızlık**. `gradlew.bat assembleDebug`: **BUILD SUCCESSFUL**. `gradlew.bat compileDebugAndroidTestKotlin`: **BUILD SUCCESSFUL**. Enstrümantasyon testleri bu saf Kotlin davranış değişikliğinde yeniden çalıştırılmadı; önceki 4 cihaz sentetik testi ayrı kayıt olarak geçerlidir.
-- Tarama: `app/src/main` içinde sahte ölçüm/yer tutucu yok; harf duyarsız `TODO` aramasının `.toDouble()` içindeki `toDo` alt dizisi nedeniyle eşleşmeleri gerçek TODO olarak yorumlanmadı. Manifestte INTERNET izni yok.
-- Telefon doğrulaması: Yapılmadı. CameraX/MediaPipe akışı ve EXIF'i/ayna bilgisini gösteren doğrulama ekranı henüz bulunmuyor; `includesMirror` ile model indeks davranışı gerçek yüz üzerinde test edilmedi.
-- Kararlar / açık sorular / sorunlar: Çıkarım sınırı kaydedildi: resmi MediaPipe belgesi subject-relative blendshape taraflarının mirrored inputta döndüğünü söyler, ama 468/473 landmark kimliklerinin aynalı bitmapte nasıl davrandığını doğrudan belirtmez. Bu yüzden bayrak uygulandı; aynasız kayıt ve gerçek fotoğraftaki 468/473 tarafı kullanıcıyla doğrulanana kadar M1 Bitti değil.
-- Commit: Bu kod, test ve PROGRESS değişikliği WIP olarak commit edilecek; push yapılmadı.
-
-### 2026-11-14 05:30 — Codex GPT-6 — Handedness belirsizliğini ve zorunlu parametreyi kaydetme
-- Yapılanlar: `imageIsMirrored` parametresinin `false` varsayılanı kaldırıldı; tüm test çağrıları artık değeri açıkça veriyor. KDoc'ta bu değer gerçek, EXIF uygulanmış bitmap'in özneye göre aynalılığını ifade eder ve yalnız EXIF'ten türetilemeyeceği belirtildi. Claude'un yeni değerlendirmesine göre 468/473 adlandırması PROGRESS'te kesin biyolojik taraf kaynağı sayılmayacak; `eyeOfIndex468` null kalacak.
-- Değişen dosyalar: `vision/LandmarkMapper.kt`, `LandmarkMapperTest.kt`, PROGRESS'teki durum, karar, açık soru ve sonraki adımlar.
-- Derleme/test sonucu: Bu kaydın yazıldığı sırada birim test ve derleme çalıştırılıp başarılı olmuştu; cihaz enstrümantasyonu ve son gerçek sayı raporu henüz bekleniyor.
-- Telefonda doğrulama: Gerçek yüz/iris eşlemesi ve her kamerada R+EXIF testi yapılmadı.
+### 2026-11-14 03:52 — Codex masaüst…6280 tokens truncated…e her kamerada R+EXIF testi yapılmadı.
 - Kararlar / Açık sorular / sorunlar: `includesMirror` sadece EXIF transform özelliğidir; gerçek bitmap handedness'i değildir. Seçili CameraX API'sinde ön kayıt aynasını kapat ve her kamera için R yönü + EXIF değerini kaydet. EXIF aynası pikselde uygulanmış olabileceğinden bunu dosya etiketi tek başına çözemez. UI/CameraX çağrı yeri henüz yok.
 - Commit: Bu kod ve kayıt WIP commit'ine alınacak; push yapılmadı.
 
@@ -661,3 +650,11 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 - ADB ekranı 20:53:28 cihaz saatini gösterdi; uygulama portrait kalibrasyon ekranında. Fotoğraf, kart üzerine işaretli dört köşe ve koordinat/ölçek metinleri geri görünür oldu. Dört noktanın piksel koordinatları 20:50 landscape ekranında listelenen değerlerle aynı kaldı; yön değişiminden sonra manuel noktalar fotoğrafa bağlı kaldı.
 - Landscape'te fotoğrafın kaybolması hâlâ doğrulanmış M4 başarısızlığı; portrait'e dönünce geri gelmesi veri kaybını önlüyor ancak landscape kabulünü karşılamıyor. Kod değişmedi; bu telefon gözlemi için build/test tekrarlanmadı. Geçici ekran görüntüsü depoya eklenmedi.
 - Kullanıcı şu anda portrait kalibrasyon ekranında; ayrı cetvel/çizgi testini ve sayısal kabul toleransını netleştirme hâlâ açık. Otomatik algılama yedeği kapalı kalacak. M2/M4 ve Faz 4 tamamlanmadı.
+
+### 2026-11-15 01:34 — Codex GPT-6 — Devir belgeleri denetlendi ve GitHub'a aktarıldı
+- `AGENTS.md`, `AI.md`, `PROJECT_SPEC.md`, `PROGRESS.md` ve `KRITIK_MODULLER.md` okundu; tüm faz ve görev geçmişi günlükte baştan kurulumdan 2026-11-14 20:53 telefon gözlemine kadar kronolojik kayıtlarla mevcut. Faz tablosu, kritik modül/model kaynağı, test sonuçları, varsayımlar, telefon teyitleri, açık sorunlar ve sonraki adım bölümleri bulunuyor.
+- Denetimde telefon tablosunun başlığı eski “henüz veri yok” durumunu gösteriyordu ve yalnız üç eski satır vardı; başlık ve dört kamera/yön satırı güncel kullanıcı R/iris gözlemleriyle düzeltildi. Faz 4/M2/M4'ün açık kaldığı, kart kısa kenarı farklarının kabul toleransı belirlenmeden sınıflanmadığı ve yatay ekranda fotoğrafın kaybolduğu güncel özetle uyumlu hale getirildi.
+- GitHub bağlantısı `mehmtciftci/PupillaOdev` deposunun **Private** ve varsayılan dalının `main` olduğunu doğruladı. `git ls-remote` terminal kimlik doğrulama eksikliğiyle “repository not found” verdi; GitHub entegrasyonu kullanılarak `CardCalibration.kt`, `CardCalibrationScreen.kt`, `CardCalibrationTest.kt` ve güncel `PROGRESS.md` main'e aktarıldı. Yerel ana dalın son belge denetimi commit'i `0665b2c`.
+- Otomatik kart algılama kullanıcı testi başarısız olduğundan etkin main'e alınmadı. OpenCV 4.9.0 ve otomatik köşe kaynak/testleri, `backup/faz4-otomatik-kart-87f56b8` adlı ayrı **uzak** dalına aktarıldı. Main etkin sürümü manuel kalibrasyondur.
+- Commit öncesi ve aktarım öncesi Git durumunda kullanıcı görüntüsü, CSV/dışa aktarım, PDF, APK/AAB veya kişisel veri dosyası görülmedi; `.gitignore` korundu. Proje kodu değişmedi; bu belge denetimi için yeni derleme/test çalıştırılmadı. En son etkin manuel sürüm doğrulaması: `testDebugUnitTest` 76/76 geçti, `assembleDebug` başarılı, APK telefona kuruldu. Otomatik yedek sürümün eski sonucu: 92/92 test ve derleme başarılı; cihazda kartı en az dört denemede otomatik bulamadı.
+- Devir: uygulamayı portre yönünde kullan. Bir sonraki kod işi landscape fotoğraf kaybı için M4 düzeltmesidir; `AGENTS.md` §8 gereği Claude Sonnet 5.5'tan kod/test/varsayım/telefon doğrulama adımları alınmadan Codex kod yazmamalı. M2 ve M4 ile Faz 4, kullanıcı/danışman kabul kriterleri ve telefon kontrolleri tamamlanana kadar **Bitti değil**.
