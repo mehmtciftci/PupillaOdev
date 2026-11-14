@@ -9,7 +9,13 @@ import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 
 sealed interface LandmarkRunResult {
-    data class Success(val landmarks: List<NormalizedLandmark>) : LandmarkRunResult
+    data class Success(
+        val landmarks: List<NormalizedLandmark>,
+        /** Flattened 4x4 matrix of face 0; null if the model returned none. Layout is NOT assumed here. */
+        val facialTransformationMatrix: List<Float>? = null,
+        /** Faces returned by MediaPipe (numFaces=1 => at most 1). */
+        val faceCount: Int = 1,
+    ) : LandmarkRunResult
     data object NoFace : LandmarkRunResult
     data class Error(val reason: String) : LandmarkRunResult
 }
@@ -45,11 +51,17 @@ class FaceLandmarkerRunner(private val appContext: Context) : AutoCloseable {
             return LandmarkRunResult.Error("Fotoğraf MediaPipe girdisine çevrilemedi: ${e.message}")
         }
         return try {
-            val faces = engine.detect(mpImage).faceLandmarks()
+            val result = engine.detect(mpImage)
+            val faces = result.faceLandmarks()
             if (faces.isEmpty()) {
                 LandmarkRunResult.NoFace
             } else {
-                LandmarkRunResult.Success(faces[0].map { p: MpLandmark -> NormalizedLandmark(p.x(), p.y()) })
+                val matrix = result.facialTransformationMatrixes().orElse(null)?.firstOrNull()?.toList()
+                LandmarkRunResult.Success(
+                    landmarks = faces[0].map { p: MpLandmark -> NormalizedLandmark(p.x(), p.y()) },
+                    facialTransformationMatrix = matrix,
+                    faceCount = faces.size,
+                )
             }
         } catch (e: Exception) {
             LandmarkRunResult.Error("Yüz tespiti çalışmadı: ${e.message}")

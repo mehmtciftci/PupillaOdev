@@ -46,15 +46,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.pupilla.pupillaodev.Config
 import com.pupilla.pupillaodev.camera.CameraFacing
 import com.pupilla.pupillaodev.camera.ImageLoadResult
 import com.pupilla.pupillaodev.camera.OrientedImage
 import com.pupilla.pupillaodev.camera.OrientedImageLoader
 import com.pupilla.pupillaodev.vision.FaceLandmarkerRunner
+import com.pupilla.pupillaodev.vision.FaceQualityAnalyzer
 import com.pupilla.pupillaodev.vision.IrisDebugOverlay
 import com.pupilla.pupillaodev.vision.IrisMappingResult
 import com.pupilla.pupillaodev.vision.LandmarkMapper
 import com.pupilla.pupillaodev.vision.LandmarkRunResult
+import com.pupilla.pupillaodev.vision.QualityAnalysis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,6 +74,7 @@ private sealed interface ScreenState {
         val image: OrientedImage,
         val displayRotationDegrees: Int,
         val iris: IrisMappingResult,
+        val quality: QualityAnalysis? = null,
     ) : ScreenState
 }
 
@@ -174,7 +178,12 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                                     LandmarkRunResult.NoFace -> IrisMappingResult.Failure("Yüz bulunamadı.")
                                     is LandmarkRunResult.Error -> IrisMappingResult.Failure(run.reason)
                                 }
-                                state = ScreenState.Ready(image, rotationDegrees, iris)
+                                val quality = withContext(Dispatchers.Default) {
+                                    (run as? LandmarkRunResult.Success)?.let {
+                                        FaceQualityAnalyzer.analyze(image.bitmap, image.imageSpace, it, Config.QUALITY_THRESHOLDS)
+                                    }
+                                }
+                                state = ScreenState.Ready(image, rotationDegrees, iris, quality)
                             }
                         }
                     }
@@ -347,6 +356,8 @@ private fun ReadyDetails(
             Text("Sağ/sol eşleme: doğrulanmadı (bu ekran ölçüm sonucuna bağlı değil).")
         }
     }
+
+    PoseQualityPanel(s.quality)
 
     Spacer(Modifier.height(12.dp))
     Text("Gözlemin: kâğıttaki R dik fotoğrafta nasıl görünüyor?")

@@ -7,17 +7,18 @@
 ---
 
 ## ŞU ANKİ DURUM
-- **Aktif faz:** Faz 3 (Yüz/iris tespiti) — devam ediyor; Faz 2 yatay kamera ve sonuç düzeni kullanıcı tarafından doğrulandı
+- **Aktif faz:** Faz 4 (Kalibrasyon) — başlayacak; Faz 3 kabul maddesi kullanıcı tarafından doğrulandı
 - **Kod var mı?** Evet. Kotlin + Compose iskeleti, M1 EXIF/koordinat yardımcıları, CameraX çekim akışı, MediaPipe Face Landmarker ve geçici doğrulama ekranı mevcut. Yalnızca uygulama önbelleğinde geçici fotoğraf kullanılıyor.
-- **M1–M5 yazıldı mı?** M1'in ilk uygulaması Codex GPT-6 tarafından yazıldı; Claude Sonnet 5.5 incelemesinden sonra seçilen düzeltmeler Codex tarafından eklendi. Birim testleri geçti; kullanıcı 468=sağ, 473=sol eşlemesini ve bu telefonda ön/arka kamera dikey/yatay kayıt yönlerini doğruladı. M2–M5 kodu yok.
-- **Son güncelleme:** 2026-11-14 07:02 (Codex masaüstü)
-- **Genel özet:** Faz 0–2 tamamlandı. Faz 3 gerçek yüz denemesi: arka kamera, 0° ekran dönüşü, EXIF 1 NORMAL, `includesMirror=false`; 07:02 cache fotoğrafında yüz bulundu, 468 ve 473 noktaları üretildi ve ikisi görüntü içinde. Ekran görüntüsünde noktalar iris alanlarının ortasına yakın görünüyor; kullanıcının net görsel teyidi bekleniyor. M3 (poz yaw/pitch/roll ve kalite kapıları) için Claude Sonnet 5.5'e devir gerekiyor; kodu burada yazılmadı. M2/M4/M5 yok.
+- **M1–M5 yazıldı mı?** M1'in ilk uygulaması Codex GPT-6 tarafından yazıldı; Claude Sonnet 5.5 incelemesinden sonra seçilen düzeltmeler Codex tarafından eklendi. Birim testleri geçti; kullanıcı 468=sağ, 473=sol eşlemesini, ön/arka kamera dikey/yatay kayıt yönlerini ve 09:22 karesinde iris merkezlerini doğruladı. M3 kodu Claude Sonnet 5.5 paketinden entegre edildi; 51 birim testi ve derleme geçti; poz eksenleri/kalite davranışı telefonda gözlemlendi, eşik seçimi ve bazı kalite kontrollerinin doğrulaması açık. M2/M4/M5 kodu yok.
+- **Son güncelleme:** 2026-11-14 09:22 (kullanıcının telefon teyidi; Codex masaüstü, yerel saat)
+- **Genel özet:** Faz 0–3 kabul maddeleri karşılandı. Kullanıcı 09:22 fotoğrafında kırmızı 468 ve mavi 473 noktalarının iki iris merkezinde olduğunu telefonda görsel olarak doğruladı. M3 kodu Claude Sonnet 5.5 paketinden entegre edildi; `testDebugUnitTest`: 51 test, 0 hata; `assembleDebug`: başarılı. M3 poz/kalite eşikleri danışman veya gerçek referans ölçüm verisiyle belirlenmedi; Config değerleri null, kalite kararı `UNDETERMINED` ve M3 modülü tamamlanmış sayılmıyor. Bu eşik kararı Faz 5 referans sonuçlarıyla tekrar ele alınacak. Sıradaki Faz 4, M2 geometri ve M4 dokunmatik işaretleme kritik modüllerini gerektiriyor; bunlar için kod Claude'dan alınacak. M5 yok.
 
 ## SONRAKİ YZ BURADAN DEVAM ETSİN
-- Faz 2 tamamlandı. Faz 3'te 07:02'de yeni arka kamera yüz karesi üretildi; MediaPipe yüzü buldu, 468/473 noktaları çıktı ve ikisi de görüntü içinde. Ekran saati 07:02, ADB 07:02:52, cache dosyası 07:02. Kullanıcıdan kırmızı/mavi noktaların iris merkezine oturduğuna dair görsel teyit bekleniyor; kare uygulama cache'inde kaldı, dosyası repoya/sohbete alınmadı. Bir sonraki kritik iş M3: `FaceLandmarkerRunner` dönüşüm matrislerini şu an almayı istiyor ama `LandmarkRunResult` içinde taşımıyor; `Config.kt`'de poz/kalite eşiği yok. `AGENTS.md` §8 uyarınca Claude Sonnet 5.5'e devret; M3 kodunu yazma. İlk olarak kullanıcıya M3 görev promptunu ver.
+- Faz 0–3 kabul maddeleri karşılandı. Kullanıcı 09:22 fotoğrafında iki iris işaretini merkezde doğruladı. M3 poz/kalite kodu mevcut; kullanıcı telefonda temel poz yönlerini ve açık/kapalı göz ile ışık/bulanıklık davranışını gözlemledi. Eşikler danışman/ölçüm hatası verisi olmadan belirlenmedi; `Config` değerleri null ve M3 modülü hâlâ tamamlanmadı. Bu M3 kalibrasyonu Faz 5'te gerçek referans ölçümleriyle yeniden ele alınacak. Şimdi Faz 4'e geçilecek: Claude Sonnet 5.5'ten M2 kalibrasyon/geometri çekirdeği ve M4 dokunmatik işaretleme kodu alınacak. `PROJECT_SPEC.md` değiştirilmedi.
+- Kullanıcı 2026-11-14 08:08'de ilk M3 yüz fotoğrafını çekti. Ekran saati 08:08 ve ekran yakalama dosyası 08:08:27 idi; ADB cihaz saati hemen sonra 08:09:04 (+03:00) gösterdi. Ekran güncel: ön kamera, ekran dönüşü 0°, EXIF 1 NORMAL, `includesMirror=false`, bitmap 1728×2304 px. Ekran değerleri: yaw −2.31°, pitch 4.57°, roll −0.70°, matris `COLUMN_MAJOR`; en küçük göz açıklığı 0.32, ortalama luma 146.65, Laplace varyansı 125.99. Karar `UNDETERMINED`, ret yok; altı eşik kontrolü null olduğu için eksik listeleniyor. Kullanıcı fotoğrafı depoya/sohbete eklenmedi. İlk gözlem sırasında pozun düz karşıya bakış olup olmadığı henüz belirtilmemişti.
 - `ImageCapture.Metadata.isReversedHorizontal=false` resmi CameraX API'sinde kaydedilen yön/ayna metaverisini tanımlar; bu gerçek piksellerin aynasız olduğunu kanıtlamaz. Ekrandaki `includesMirror` EXIF dönüşüm bilgisidir; `R` testinin gözlemi esas alınır. Bu seçimler `IrisEyeAssignment`'a bağlanmaz ve `eyeOfIndex468` null kalır.
 - Gerçek cihaz protokolü: Her kamera ve telefon yönelimi için EXIF değeri, `includesMirror`, "R"'nin doğru okunup okunmadığı ve 468'in hangi gözde olduğu sonuç tablosuna yazılsın; fotoğraf saklanmasın. Sağ gözü kapatmak yerine sağ yanağa renkli işaret veya "SAĞ" kartı koy, işaretin hangi iriste göründüğünü kontrol et; hafif eğik başla tekrar et. Ön/arka kamera ve yatay/dikey yönleri ayrı dene. Gerçek sonuç doğrulanmadan kalıcı handedness tablosu/sağ-sol ataması oluşturma.
-- Kamera/yön R matrisi (ön/arka × dikey/yatay) kullanıcı gözlemiyle tamamlandı; hepsinde kaydedilmiş R doğru yönde ve UI seçili. Faz 3 için sıradaki cihaz adımı: gerçek yüz çekiminde kırmızı 468 ve mavi 473 noktalarının iris merkezlerine yerleştiğini kontrol et; kullanıcı daha önce 468=özne sağı, 473=özne solu olduğunu teyit etti. Fotoğrafları depoya/sohbete ekleme.
+- Kamera/yön R matrisi (ön/arka × dikey/yatay) ve gerçek yüzde kırmızı 468/mavi 473 noktalarının iris merkezlerine yerleşmesi kullanıcı gözlemiyle doğrulandı. Faz 3/M3'te kalan engel kalite eşikleridir: danışman/ölçüm hatası verisi olmadan değer atama; eşikler `null`, kalite kararı `UNDETERMINED` kalacak. Claude'un eşik incelemesi bu değerleri evrensel standart saymıyor; 0.22/0.25 göz açıklığı eşiğinin mevcut projedeki farklı orana doğrudan taşınamayacağını ve luma üst sınırının mevcut kapıda bulunmadığını belirtti. Fotoğrafları depoya/sohbete ekleme.
 - M2–M5 için `AGENTS.md` §8 ve `KRITIK_MODULLER.md` devir kuralı geçerlidir. M1 yazımına ilişkin bu oturumluk kullanıcı istisnasını diğer modüllere genelleme.
 - **İlk kontrol komutu:** `git status --short; git log --oneline -10`
 - **Dikkat:** Son M1 doğrulaması: 18 JVM testi, telefonda 4 sentetik Android enstrümantasyon testi, `assembleDebug` ve `compileDebugAndroidTestKotlin` başarılı. `connectedDebugAndroidTest` Gradle kurulum aşamasında telefondaki `INSTALL_GRANT_RUNTIME_PERMISSIONS` yetkisi nedeniyle çalışmadı; APK'lar ADB ile kurulup aynı AndroidJUnitRunner doğrudan çalıştırıldığında `OK (4 tests)` alındı. Sentetik test, kullanıcının gerçek yüz/kamera göz teyidi değildir. M1 hâlâ gerçek fotoğraf akışına bağlı değil. Kullanıcı yazılım uzmanı olmayabilir; adımları tek tek anlat.
@@ -31,8 +32,8 @@
 | 0 | Ortam | Bitti | Studio/JDK/SDK hazır; minSdk 26 Compose uygulaması telefonda açıldı ve kullanıcı teyit etti |
 | 1 | İskelet | Bitti | Altı paket dizini ve Config eklendi; assembleDebug başarılı, Xiaomi telefonda uygulama açıldı |
 | 2 | Kamera ve fotoğraf yakalama | Bitti | Ön/arka dikey/yatay yön testleri geçti; yatay önizleme ile sonuç fotoğrafı/seçim paneli kullanıcı telefonunda doğrulandı |
-| 3 | Yüz/iris tespiti | Devam ediyor | MediaPipe akışı mevcut; gerçek yüzde iris merkezlerinin göz ortasına yerleşmesi kabulü kontrol edilecek |
-| 4 | Kalibrasyon | Başlanmadı | |
+| 3 | Yüz/iris tespiti | Bitti | Gerçek yüzde kırmızı 468 ve mavi 473 noktalarının iris merkezinde olduğu 09:22 karesinde kullanıcı tarafından doğrulandı. M3 kalite eşiği modül kararı ayrı olarak açık; Faz 5'te referans ölçümleriyle ele alınacak |
+| 4 | Kalibrasyon | Devam ediyor | M2 geometri/kalibrasyon ve M4 dokunmatik işaretleme kritik modülleri için Claude Sonnet 5.5 teslimi bekleniyor |
 | 5 | Pupilla mesafesi | Başlanmadı | |
 | 6 | Montaj yüksekliği | Başlanmadı | |
 | 7 | Arayüz | Başlanmadı | |
@@ -65,6 +66,8 @@ Durum değerleri: Başlanmadı / Devam ediyor / Bitti (kabul kriteri doğruland�
 ## KARAR GÜNLÜĞÜ
 | Tarih | Karar | Gerekçe |
 |---|---|---|
+| 2026-11-14 | M3 poz ve kalite modülü Claude Sonnet 5.5'in verdiği patch'ten olduğu gibi entegre edildi; poz, göz açıklığı, parlaklık ve keskinlik eşikleri `null` kaldı; tanımsız eşik varken kapı `UNDETERMINED` verir | Eşik uydurmama kuralı; gerçek çekim verisi ve kullanıcı/danışman kararı bekleniyor. `numFaces=1` mevcut ayarı korunmuştur. |
+| 2026-11-14 | MediaPipe dönüşüm matrisi düzeni sabit varsayılmıyor; kod homojen satırdan çıkarım yapıyor, belirsizlikte poz üretmiyor | Claude M3 paketi; düzen, eksen rolleri ve dönüşüm yönü gerçek telefonda doğrulanmalı. |
 | 2026-11-14 | Platform: Android (Kotlin, Compose, CameraX) | Kullanıcının test telefonu Android |
 | 2026-11-14 | Yüz/iris tespiti: MediaPipe Face Landmarker | Cihazda çalışır, iris noktaları dahil, ücretsiz |
 | 2026-11-14 | Kalibrasyon: kredi kartı (birincil), iris çapı (yedek) | Piksel→mm için gerçek referans gerekir |
@@ -103,6 +106,9 @@ Durum değerleri: Başlanmadı / Devam ediyor / Bitti (kabul kriteri doğruland�
 - Hedef katılımcı sayısı?
 - Hata toleransı eşiği (ör. kaç mm içi "kabul edilebilir")? Kullanıcı/danışman belirlemeli.
 - Çekim protokolü: kart + yüz + çerçeve tek fotoğrafta mı (spec §2.7 önerisi), yoksa PD ve montaj yüksekliği için ayrı fotoğraflar mı? Çekim mesafesi kaç cm olacak? (kullanıcı/danışman belirlemeli)
+- M3: Baş hareketleri ve kalite göstergeleri telefonda gözlemlendi (özet ve ölçümler günlükte); kullanıcı danışmanın eşik vermediğini bildirdi. `maxAbsYawDeg`, `maxAbsPitchDeg`, `maxAbsRollDeg`, `minEyeApertureRatio`, `minMeanLuma`, `minLaplacianVariance` için karar bekleniyor. YZ bu değerleri uydurmayacak; eşikler belirlenene kadar M3 sonucu `UNDETERMINED` ve Faz 3 tamamlanmayacak.
+- M3: Göz açıklığı landmark indeksleri (33/133/159/145 ve 362/263/386/374) bu projedeki model görüntüsünde göz kapaklarına oturuyor mu? Telefonla görsel kontrol edilmeli.
+- M3: `numFaces=1` nedeniyle `MULTIPLE_FACES` reddi erişilemez. Spec'teki `numFaces=1` kararı korunuyor; 2 yüze çıkmak istenirse kullanıcı onayı gerekir.
 
 ### Gerçek telefon doğrulama sonuç tablosu (henüz veri yok)
 Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme.
@@ -121,15 +127,147 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 - `ImageSpace` kalıcı koordinat saklamak için uygun değildir; ileride serileştirilen noktalarda piksel koordinatları ve görüntü boyutları saklanıp doğrulanmalı.
 - İlk yatay denemede Android ekranı dönmedi (`0°`, EXIF 1, 3072x4096; R yana dönük). Kullanıcı otomatik döndürmeyi açtı ve sonraki arka kamera çekiminde ekran 90°, EXIF 1, bitmap 4096x3072 oldu; R güncel ekranda dik görünüyor. İlk durum otomatik döndürme kapalıyken oluşmuş görünüyor; yeni yatay sonuç geçerli. R chip'inin son durumu `Seçilmedi`.
 - İlk Xiaomi çekiminde uygulama çöktü: `IllegalArgumentException: cannot use a recycled source in createBitmap` at `IrisDebugOverlay.kt:47`. DropBox kaydı bunu `FaceLandmarkerRunner` içindeki `mpImage.close()` sonrasında gelen bitmap ölçekleme hatasıyla eşleştiriyor. Runner kaynak fotoğrafı koruyup MediaPipe'a ayrı ARGB_8888 kopya veriyor; build ve testler geçti, kullanıcı sonraki çekimde sonuç ekranına ulaştı. Bu crash tek çekimde çözülmüş görünüyor; çoklu çekim/bellek ömrü ayrıca gözlenmeli.
+- M3: Paket derlenip JVM testleri geçti; telefonda dönüşüm matrisinin düzeni, yaw/pitch/roll eksen rolü/işareti ve göz açıklığı landmark indeksleri henüz doğrulanmadı. Eşikler `null`; kalite kapısı ölçüm kabul etmez (`UNDETERMINED`). `numFaces=1` olduğundan çoklu yüz ret nedeni şu an tetiklenemez. İlk gradle çağrısı bu oturumda `JAVA_HOME` olmadığı için başlamadı; Android Studio JBR ve SDK yolları süreç ortamına verilince test/derleme geçti.
+- 2026-11-14 08:27 ADB ekran görüntüsü sonradan canlı önizlemeyi gösterdi ve üzerinde “Ekran yönü okunamadı; fotoğraf çekilmedi.” yazıyordu. Bu görüntü 08:25 sonuç fotoğrafı değildir ve kullanıcı 08:25 M3 sonuç ekranını ayrıca paylaşıp doğruladı; iki ekran karıştırılmamalıdır. Bu uyarının yeni bir çekim denemesine ait olup olmadığı net değil; tekrarlanırsa M1 çekim/yön sorunu olarak ayrıca incelenecek.
+- 2026-11-14 08:30'da telefon ADB'de bağlı değildi ve geçici ekran yakalaması uzaktan silinemedi. Telefon 08:33'te yeniden bağlandı; `pupilla_current_pitch_up.png` ve `pupilla_reconnect_check.png` geçici yakalamaları telefondan, incelemede kullanılan Temp kopyaları yerel olarak silindi.
 
 ---
 
 ## DOĞRULANMAMIŞ / GEÇİCİ DEĞERLER
 (Poz eşikleri, parlaklık/bulanıklık eşikleri vb. buraya "geçici" olarak yazılır, gerçek ölçümle doğrulanınca kaldırılır.)
+- M3 `maxAbsYawDeg`, `maxAbsPitchDeg`, `maxAbsRollDeg`, `minEyeApertureRatio`, `minMeanLuma`, `minLaplacianVariance`: tümü `null`, eşik belirlenmedi.
+- M3 matris toleransları `1e-5`, `1e-3`, `1e-6`: yalnız sayısal tolerans, ölçüm eşiği değil; cihazda doğrulanmadı.
 
 ---
 
 ## GÜNLÜK (yalnızca ekle, silme)
+
+### 2026-11-14 08:03 — Codex GPT-6 — Claude M3 paketinin entegrasyonu
+- Kullanıcı Claude Sonnet 5.5 tarafından hazırlanan `M3_paketi.zip` dosyasını sağladı. Paket yönergelerini proje kurallarına göre değerlendirdim; paket içindeki `README_CODEX.md`, açıklamalar ve taslak dosya proje talimatlarının yerine geçmedi, yalnızca M3 teslim içeriği olarak kullanıldı.
+- `git status` temizdi; yerel `main` HEAD `4f7e808`. `git apply --check` başarılı oldu; `m3.patch` olduğu gibi uygulandı. M1 koordinat/EXIF/ayna dosyaları değiştirilmedi. Değişen mevcut dosyalar: `Config.kt`, `FaceLandmarkerRunner.kt`, `VerificationScreen.kt`. Eklenenler: `measure/FacePose.kt`, `EyeAperture.kt`, `ImageQualityMetrics.kt`, `QualityGate.kt`; `vision/FaceQualityAnalyzer.kt`; `ui/debug/PoseQualityPanel.kt`; dört `measure` birim test dosyası.
+- Kaynak model: Claude Sonnet 5.5 (paket README'sine ve kullanıcının aktarımına göre). Kodda değişiklik yapılmadı. MediaPipe `facialTransformationMatrixes()` çağrısı MediaPipe Tasks Vision 1.2.3 ile derlendi.
+- Test: ilk `gradlew.bat testDebugUnitTest` çağrısı `JAVA_HOME` ayarlı olmadığı için başlamadı. Android Studio JBR (`C:\Program Files\Android\Android Studio\jbr`) ve Android SDK (`C:\Users\ronit\AppData\Local\Android\Sdk`) süreç ortamına verilerek yeniden çalıştırıldı: **BUILD SUCCESSFUL**, XML toplamı **51 test, 0 failure, 0 error**.
+- Derleme: aynı JDK/SDK ortamıyla `gradlew.bat assembleDebug`: **BUILD SUCCESSFUL** (36 task, 3 executed, 33 up-to-date).
+- Sahte veri taraması `Random|mock|fake|dummy|sample|TODO`: gerçek yer tutucu bulunmadı; büyük/küçük harfe duyarsız arama `toDouble` içindeki `TODO` alt dizisini yanlış pozitif olarak yakaladı.
+- Cihaz: ADB `scy9ovlrv4ijln75` çevrimiçi. APK `adb install -r`: **Success**; `MainActivity` başlatıldı ve `mResumedActivity` olarak görüldü. Ekrandaki M3 paneli/gerçek poz çıktısı kullanıcı tarafından henüz doğrulanmadı.
+- Eşikler bilerek null. Kullanıcının telefonda `M3_ACIKLAMALAR.md` §4 adımlarını uygulayıp baş hareketleri, açı değerleri, matris düzeni, göz açıklığı, aydınlık/karanlık ve net/bulanık kare değerlerini bildirmesi bekleniyor. M3 ve Faz 3 **Bitti değil**.
+- Gizlilik: test fotoğrafları depoya eklenmedi. Bu çalışmada uygulanan dosyalar yalnız kaynak kodu/testler ve PROGRESS kaydıdır.
+
+### 2026-11-14 08:09 — Codex GPT-6 — İlk M3 telefon karesi
+- Kullanıcı “ilk fotoğrafı çektim, kontrol et” dedi. Xiaomi cihaz ekranı ADB ile alındı ve yerel Temp dosyasının zamanı 08:08:27; durum çubuğu 08:08, sonraki ADB saat sorgusu 08:09:04 (+03:00). Kayıt güncel.
+- Ekran: Kamera ÖN, ekran dönüşü 0°, EXIF 1 (NORMAL), `includesMirror=false`, bitmap 1728×2304 px. M3: yaw −2.31°, pitch 4.57°, roll −0.70°, matris `COLUMN_MAJOR`, min göz açıklığı 0.32, ortalama parlaklık 146.65/255, Laplace varyansı 125.99. Karar `UNDETERMINED`, ret nedeni yok; `POSE_YAW`, `POSE_PITCH`, `POSE_ROLL`, `EYE_OPENNESS`, `BRIGHTNESS`, `SHARPNESS` eşikleri/ölçümleri eksik listesinde.
+- Yüz görüntüsünde kırmızı 468 ve mavi 473 noktaları iris bölgelerinde görünüyor; kullanıcının görsel teyidi yerine geçmez. Ekrandaki sağ/sol eşlemesi hâlâ “doğrulanmadı”. Bu tek fotoğrafın nötr bakış olup olmadığı kullanıcı tarafından belirtilmediği için üç nötr çekim doğrulamasına sayılmadı.
+- Değişen dosya: bu günlük girdisi ve güncel durum özeti. Kod değişmedi; bu görsel kontrol için derleme/test yapılmadı. Bilgisayardaki geçici ekran görüntüsü ve telefona bu inceleme için alınan geçici ADB ekran görüntüsü silindi; uygulamanın kendi cache'indeki kullanıcı fotoğrafı telefonda kaldı ve repoya eklenmedi.
+
+### 2026-11-14 08:11 — Codex GPT-6 — M3 baz karesinin kullanıcı tarafından netleştirilmesi
+- Kullanıcı 08:08 karesinin düz karşıya bakış olduğunu belirtti. Bu, M3 tarafsız poz baz ölçümünün ilk karesi olarak sayılacak; kullanıcı üç ek düz bakış karesi çekecek (toplam dört gözlem).
+- Tek karede matris akışı ve sayısal analiz görünmesi M3 kodunun cihazda çalıştığını gösterir; eksen rolü/işaretleri, tekrar oynaklığı ve görüntü kalite ölçümlerinin davranışını tek kare doğrulamaz.
+- Düzeltme notu: ekranda ret yok olması ve iris noktalarının görüntü içinde olması, iris merkezlerinin doğru tespit edildiğini kanıtlamaz. Görsel merkezleme kullanıcının ayrıca teyidini bekler.
+- Yeni dosya görüntüsü alınmadı; kod/test değişmedi. `PROGRESS.md` güncellendi.
+
+### 2026-11-14 08:13 — Codex GPT-6 — İkinci M3 nötr kare
+- Kullanıcı ikinci fotoğrafın 08:12'de çekildiğini bildirdi. Güncel ekran saati 08:13, ADB cihaz saati 08:13:06 (+03:00), geçici ekran yakalama dosyası 08:13:06; ekran güncel ve kullanıcı zamanıyla uyumlu.
+- Ekran: ön kamera, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, bitmap 1728×2304 px. M3 değerleri: yaw −2.98°, pitch 4.81°, roll −0.43°, matris `COLUMN_MAJOR`, min göz açıklığı 0.33, ortalama parlaklık 157.63/255, Laplace varyansı 156.36. Karar `UNDETERMINED`, ret yok, aynı altı kontrol eşik/ölçüm listesinde eksik.
+- İlk nötr kareye göre açı farkları: yaw −0.67°, pitch +0.24°, roll +0.27°; yalnızca iki kare olduğundan tekrarlanabilirlik sonucu çıkarılmaz. İki ek nötr kare bekleniyor. Görüntü ekranda dikey kaydırma nedeniyle göz alanını kısmen gösteriyor; iris merkezlemesi bu görüntüden kesin kabul edilmedi.
+- Fotoğraf repoya/sohbete eklenmedi. Geçici ekran görüntüleri yerel Temp'ten ve bu inceleme için telefondaki Download konumundan silindi; uygulamanın kendi cache'indeki fotoğraf telefonda kaldı. Kod/test değişmedi.
+
+### 2026-11-14 08:15 — Codex GPT-6 — Üçüncü M3 nötr kare
+- Kullanıcı 08:15 itibarıyla yeni fotoğraf çekti. Ekran saati 08:15, ADB cihaz saati ve geçici ekran görüntüsü zamanı 08:15:35 (+03:00); ekran güncel.
+- Ekran: ön kamera, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, bitmap 1728×2304 px. Değerler: yaw −2.80°, pitch 2.62°, roll 0.00°, matris `COLUMN_MAJOR`, min göz açıklığı 0.33, parlaklık 147.90/255, Laplace varyansı 177.67. `UNDETERMINED`, ret nedeni yok; aynı altı kontrol eşiği/ölçümü eksik.
+- Üç düz bakış karesinin açı aralıkları: yaw −2.98°…−2.31°, pitch 2.62°…4.81°, roll −0.70°…0.00°. Bu küçük örnek yalnızca gözlemdir, eşik belirlemek/tekrarlanabilirliği sonuçlandırmak için yeterli değildir. Bir düz bakış karesi daha bekleniyor.
+- İki iris landmark'ı da görüntü içinde işaretli; ekran kaydırması nedeniyle gözlerin görüntüdeki merkezi bu karede tam değerlendirilemiyor. Merkezleme kullanıcı teyidini bekliyor. Fotoğraf repoya/sohbete eklenmedi; geçici ADB ekran görüntüsü telefondaki Download konumundan ve yerel Temp'ten silindi, uygulama cache'indeki fotoğraf yerinde kaldı.
+- Kod değişmedi; bu cihaz kontrolü için derleme/test çalıştırılmadı. `PROGRESS.md` güncellendi.
+
+### 2026-11-14 08:17 — Codex GPT-6 — Dördüncü M3 nötr kare
+- Kullanıcı 08:17'de dördüncü düz bakış karesini çekti. Durum çubuğu 08:17; ADB ve ekran yakalama dosyası 08:17:24 (+03:00), güncel ekran.
+- Ekran: ön kamera, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, bitmap 1728×2304 px. M3: yaw −2.16°, pitch 1.70°, roll −0.44°, matris `COLUMN_MAJOR`, göz açıklığı 0.31, ortalama parlaklık 146.05/255, Laplace varyansı 155.03. Karar `UNDETERMINED`, ret nedeni yok; altı kontrol hâlâ eşik/ölçüm eksik.
+- Dört baz karesindeki gözlenen açı aralıkları: yaw −2.98°…−2.16°, pitch 1.70°…4.81°, roll −0.70°…0.00°; matris düzeni dört karede de aynı. Bu gözlemsel seri; eşik veya bilimsel tekrarlanabilirlik sonucu değildir. Sonraki adım tek değişkenli baş hareketi testleri.
+- Fotoğraf depoya/sohbete eklenmedi. Geçici ADB ekran görüntüsü telefondaki Download konumundan ve yerel Temp'ten silindi; uygulama cache'indeki fotoğraf telefonda kaldı. Kod değişmedi; cihaz kontrolü için derleme/test yapılmadı.
+
+### 2026-11-14 08:20 — Codex GPT-6 — İlk sağ-yaw denemesinde yüz bulunamadı
+- Kullanıcı başını sağa çevirip yan profilden fotoğraf çekti. Ekran saati 08:19, ADB cihaz saati ve geçici ekran görüntüsü zamanı 08:19:53 (+03:00); ekran güncel.
+- Sonuç ekranında Kamera ÖN, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, bitmap 1728×2304 px; “İris noktaları yok: Yüz bulunamadı” ve “Poz/kalite hesaplanmadı: yüz yok veya model hatası” göründü. Bu nedenle yaw/pitch/roll değeri yoktur; kare eksen/işaret testine katılmadı. Tek yan profil karesi modelin tüm yan profilleri destekleyip desteklemediğini kanıtlamaz.
+- Sonraki adım: yüzün kameraya dönük kaldığı daha küçük bir sağ dönüş yap; sadece yaw değişsin, başı yukarı/aşağı kaldırma veya yana yatırma. Fotoğraf depoya/sohbete eklenmedi; geçici ADB ekran görüntüsü telefondaki Download konumundan ve yerel Temp'ten silindi, uygulama cache'indeki görüntü telefonda kaldı.
+- Kod/test değişmedi; cihaz kontrolü için derleme/test çalıştırılmadı. `PROGRESS.md` güncellendi.
+
+### 2026-11-14 08:22 — Codex GPT-6 — Hafif sağ-yaw karesi
+- Kullanıcı başını hafif sağa çevirdiğini ve 08:21'de çektiğini bildirdi. Güncel ekran saati 08:22, ADB cihaz saati ve geçici ekran görüntüsü zamanı 08:22:02 (+03:00); ekran güncel.
+- Ekran: Kamera ÖN, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, 1728×2304 px. Yüz bulundu; 468/473 görüntü içinde. M3: yaw −28.29°, pitch −2.85°, roll +2.74°, `COLUMN_MAJOR`; göz açıklığı 0.33, parlaklık 147.22/255, Laplace varyansı 159.55. Karar `UNDETERMINED`, ret yok; altı kontrol eşik/ölçüm eksik.
+- Son düz bakış karesiyle karşılaştırma: yaw −2.16°→−28.29° (−26.13°), pitch +1.70°→−2.85° (−4.55°), roll −0.44°→+2.74° (+3.18°). Yaw belirgin değişti; pitch ve roll da az değişti, bu nedenle hareket tam tek eksenli değildi. Sağa çevirme için bu örnekte Yaw işareti negatif. Sola dönüşte işaret tersliği, baş seviyesi korunarak ayrıca doğrulanacak.
+- Fotoğraf/ yüz görüntüsü repoya veya sohbete eklenmedi; geçici ADB ekran görüntüsü telefondan ve Temp'ten silindi, uygulama cache'indeki çekim telefonda kaldı. Kod/test değişmedi.
+
+### 2026-11-14 08:24 — Codex GPT-6 — Sola-yaw karesi
+- Kullanıcı sola dönüp 08:23'te çekti. Ekran saati 08:23, ADB ve geçici ekran görüntüsü 08:23:48 (+03:00); güncel.
+- Ekran: Kamera ÖN, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, bitmap 1728×2304 px. Yüz ve iki iris landmark'ı bulundu/görüntü içinde. M3: yaw +21.67°, pitch −0.39°, roll −0.94°, `COLUMN_MAJOR`; göz açıklığı 0.36, parlaklık 153.73/255, Laplace varyansı 121.14. Karar `UNDETERMINED`, ret yok; altı kontrolün eşikleri/ölçümleri eksik.
+- Sağa dönüş karesiyle yön işaretleri bu iki denemede ters çıktı: sağ yaw −28.29°, sol yaw +21.67°. Büyüklükler 6.62° farklı ve sağ karede pitch/roll daha fazla değişmişti; bu gözlem işaret yönü için umut verici, fakat tam tek-eksen/tekrarlanabilirlik kabulü değil. Sonraki adım baş yüzü kameraya dönük tutarak yukarı/aşağı pitch denemeleri.
+- Fotoğraf repoya/sohbete eklenmedi; geçici ADB ekran görüntüsü telefondaki Download konumundan ve yerel Temp'ten silindi; uygulama cache'indeki fotoğraf telefonda kaldı. Kod değişmedi; cihaz kontrolü için derleme/test çalıştırılmadı.
+
+### 2026-11-14 08:26 — Codex GPT-6 — Yukarı pitch karesi
+- Kullanıcı başını yukarı kaldırıp 08:25'te çekti. Ekran saati 08:25, ADB ve geçici ekran görüntüsü zamanı 08:25:32 (+03:00); güncel.
+- Ekran: ön kamera, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, 1728×2304 px. Yüz/468/473 bulundu ve noktalar görüntü içinde. M3: yaw −2.68°, pitch −25.25°, roll +0.24°, `COLUMN_MAJOR`; göz açıklığı 0.26, parlaklık 147.04/255, Laplace varyansı 209.98. Karar `UNDETERMINED`, ret yok; eşik/ölçüm eksik kontrolleri aynı.
+- Düz bakış bazına (son kare yaw −2.16°, pitch +1.70°, roll −0.44°) göre baş yukarı hareketinde Pitch −25.25°'ye değişti; Yaw/Roll baz değere yakın kaldı. Tek deneme, aşağı bakışla karşılaştırılmalı.
+- Fotoğraf depoya/sohbete eklenmedi; geçici ADB ekran görüntüsü telefondaki Download konumundan ve yerel Temp'ten silindi; uygulama cache'indeki fotoğraf telefonda kaldı. Kod değişmedi; derleme/test çalıştırılmadı.
+
+### 2026-11-14 08:29 — Codex GPT-6 — 08:25 M3 ekranının kullanıcı tarafından teyidi
+- Kullanıcı 08:25'te başını yukarı kaldırarak çektiği M3 sonuç ekranını paylaştı. Görsel, 08:25:32'de oluşturulmuş yerel ADB ekran görüntüsüyle aynı ve sonuç ekranındaki açıları doğruluyor: yaw −2.68°, pitch −25.25°, roll +0.24°, matris `COLUMN_MAJOR`; karar `UNDETERMINED`, ret nedeni yok.
+- Önceki incelemede ayrıca alınan 08:27 ekranı canlı önizlemeydi; üzerinde “Ekran yönü okunamadı; fotoğraf çekilmedi.” yazıyordu. Bu daha sonraki önizleme, 08:25'teki başarılı sonuç ekranı yerine yorumlanmamalı. Kullanıcıya karışıklık açıkça bildirildi.
+- Paylaşılan sonuç ekranındaki yüz alanı kadraj/ekran kaydırmasıyla kısmen görünür; bu görüntüden iris noktalarının göz merkezindeki yeri ayrıca teyit edilemiyor. Ekran metninde 468 ve 473 landmark'ları görüntü içinde olarak raporlanıyor.
+- Kullanıcı fotoğrafı repoya eklenmedi. İnceleme için alınan geçici ekran görüntüleri işlem sonunda silinecek; kod değişmedi, derleme/test yapılmadı. Sıradaki telefon adımı başı aşağı eğip bir sonuç karesi çekmek; cihaz “fotoğraf çekilmedi” uyarısını tekrarlarsa bunu not edip çekimin gerçekleşmediğini bildirmek.
+
+### 2026-11-14 08:30 — Codex GPT-6 — Geçici ekran görüntüsü temizliği
+- Bu inceleme sırasında Temp'e alınan iki ADB ekran görüntüsü silindi. Kullanıcının masaüstünde paylaştığı görsel ve telefondaki uygulama cache'indeki asıl test fotoğrafı değiştirilmedi. Kod değişmedi; derleme/test yapılmadı.
+
+### 2026-11-14 08:31 — Codex GPT-6 — Telefonda geçici yakalama temizliği bekliyor
+- ADB cihaz listesi boş olduğu için `/sdcard/Download/pupilla_current_pitch_up.png` dosyası telefondan uzaktan silinemedi. Telefon yeniden bağlandığında bu geçici ekran görüntüsü silinecek; dosya yalnızca inceleme için oluşturulan ekran yakalamasıdır, uygulamanın asıl fotoğrafı değildir.
+
+### 2026-11-14 08:34 — Codex GPT-6 — Yeniden bağlanan telefondaki güncel M3 ekranı
+- Kullanıcı USB hata ayıklamanın açık olduğunu ve telefonu bağladığını bildirdi. ADB cihazı `scy9ovlrv4ijln75` (`Xiaomi 22101316G`, `device`) olarak gördü. Ekran durum çubuğunda 08:33; yerel yakalama zamanı 08:33:30, güncel.
+- Sonuç ekranı: kamera ÖN, ekran dönüşü 0°, EXIF 1 NORMAL, `includesMirror=false`, bitmap 1728×2304. Yüz ile 468/473 noktaları bulundu ve ikisi de görüntü içinde. M3: yaw −3.07°, pitch +29.70°, roll +0.56°, `COLUMN_MAJOR`; göz açıklığı 0.41, parlaklık 155.39/255, Laplace varyansı 99.78. Karar `UNDETERMINED`, ret yok; eşikler/ölçümler eksik.
+- 08:25 yukarı baş karesi Pitch −25.25°, bu güncel kare +29.70° verdi. İşaretler karşıt olmakla uyumlu; ancak kullanıcı bu ekrandaki baş pozisyonunu henüz söylemediğinden kare “aşağı bakış” diye sınıflandırılmadı.
+- ADB ile bu inceleme için oluşturulan iki geçici ekran yakalaması hem telefondan hem yerel Temp'ten silindi. Kod değişmedi; derleme/test yapılmadı. Kullanıcıdan 08:33 karesinde başını aşağı mı eğdiğini doğrulaması bekleniyor.
+
+### 2026-11-14 08:35 — Codex GPT-6 — 08:33 öne eğilme yönünün teyidi
+- Kullanıcı 08:33 karesini başını öne eğerek çektiğini doğruladı. Böylece 08:25 yukarı bakış karesindeki Pitch −25.25° ile 08:33 öne eğilme karesindeki Pitch +29.70° zıt işaretlidir; her iki karede Yaw/Roll nötr değere yakındır. Bu, tek çiftlik gözlemsel eksen/işaret kontrolüdür; eşik doğrulaması veya genel geçer kabul değildir.
+- Kod değişmedi; derleme/test çalıştırılmadı. M3 eşikleri `null`, karar `UNDETERMINED`; M3/Faz 3 Bitti değil. Sırada başı öne sabit tutup sağ/sol yana yatırma (Roll) kontrolü var.
+
+### 2026-11-14 08:45 — Codex GPT-6 — 08:43 yana eğilme karesi
+- Kullanıcı 08:43'te yana eğilme pozuyla fotoğraf çekti. Güncel ADB ekranında saat 08:44; yerel ekran görüntüsü zamanı 08:44:11, güncel sonuç ekranı. ÖN kamera, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, 1728×2304 px. Yüz/468/473 bulundu ve noktalar görüntü içinde.
+- M3: yaw +9.09°, pitch +8.86°, roll +38.06°, `COLUMN_MAJOR`; göz açıklığı 0.39, parlaklık 158.42/255, Laplace varyansı 144.68. Karar `UNDETERMINED`, ret yok; eşikler/ölçümler eksik.
+- Son nötr baz karesine göre (yaw −2.16°, pitch +1.70°, roll −0.44°) farklar sırasıyla +11.25°, +7.16°, +38.50°. Görselde baş yana yatık; Roll en belirgin değişen eksen, ancak Yaw/Pitch de değiştiği için bu temiz, tek-eksenli bir hareket değil. Diğer yana yatırma yönüyle işaret karşılaştırması bekleniyor.
+- İnceleme için oluşturulan geçici ekran görüntüsü telefondan ve yerel Temp'ten silindi. Kullanıcı fotoğrafı repoya/sohbete eklenmedi. Kod değişmedi; derleme/test çalıştırılmadı. M3/Faz 3 açık.
+
+### 2026-11-14 08:47 — Codex GPT-6 — 08:46 karşı yana yatırma karesi
+- Kullanıcı 08:46'da sola çevirdiğini bildirdi. Güncel ekran saati 08:46, yerel yakalama zamanı 08:46:37; ekran sonuç karesini gösteriyor. ÖN kamera, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, bitmap 1728×2304. Yüz ve 468/473 görüntü içi.
+- M3: yaw −4.89°, pitch +7.59°, roll −30.28°, `COLUMN_MAJOR`; göz açıklığı 0.38, parlaklık 146.54/255, Laplace varyansı 154.46. Karar `UNDETERMINED`, ret yok; eşikler/ölçümler eksik.
+- Ekranda baş önceki 08:43 karesinin karşı yönüne yana yatık; Roll +38.06°'den −30.28°'ye ters işaret aldı. Roll mutlak büyüklük farkı 7.78°. Yaw +9.09°'den −4.89°'ye, Pitch +8.86°'den +7.59°'ye değişti; dolayısıyla hareketler yalnız Roll eksenini etkilemedi. Bu iki gözlemsel kare roll yönüyle uyumlu, eşik veya bilimsel tekrarlanabilirlik onayı değil.
+- İnceleme için oluşturulan geçici ekran görüntüsü telefondan ve yerel Temp'ten silindi. Kullanıcı fotoğrafı repoya/sohbete eklenmedi. Kod değişmedi; derleme/test çalıştırılmadı. M3/Faz 3 açık.
+
+### 2026-11-14 08:49 — Codex GPT-6 — 08:48 gözler açık karesi
+- Kullanıcı gözleri açık çekimi 08:48'de yaptığını bildirdi. Güncel ADB ekranında saat 08:48, yerel yakalama zamanı 08:48:52; sonuç ekranı güncel. ÖN kamera, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, bitmap 1728×2304. Görselde gözler açık ve 468/473 iris işaretleri göz bölgelerinde; landmark'lar görüntü içinde.
+- M3: yaw −2.30°, pitch +3.19°, roll −0.21°, `COLUMN_MAJOR`; göz açıklığı oranı 0.35, parlaklık 157.05/255, Laplace varyansı 103.14. Karar `UNDETERMINED`, ret yok; eşikler/ölçümler eksik.
+- İnceleme için oluşturulan geçici ekran görüntüsü telefondan ve yerel Temp'ten silindi. Kullanıcı fotoğrafı repoya/sohbete eklenmedi. Kod değişmedi; derleme/test çalıştırılmadı. Aynı duruş ve ışıkta gözler kapalı karesi bekleniyor.
+
+### 2026-11-14 08:51 — Codex GPT-6 — 08:50 gözler kapalı karesi
+- Kullanıcı gözleri kapalı çekimi 08:50'de yaptığını söyledi. Güncel sonuç ekranı durum çubuğunda 08:50; yerel yakalama zamanı 08:50:29. Ön kamera, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, 1728×2304. Görüntüde göz kapakları kapalı; 468/473 noktaları yine görüntü içinde.
+- M3: yaw −1.82°, pitch +3.51°, roll −0.54°, `COLUMN_MAJOR`; göz açıklığı oranı 0.04, parlaklık 153.86/255, Laplace varyansı 122.84. Karar `UNDETERMINED`, ret yok; eşikler/ölçümler eksik.
+- 08:48 açık göz karesindeki oran 0.35'ti; kapalı göz karesinde 0.04'e düştü (fark −0.31). Aynı cihazda/benzer ışıkta göz kapanmasına beklenen yönde yanıt gözlendi. Bu tek açık-kapalı çifti bilimsel doğrulama veya eşik belirleme değildir.
+- İnceleme için oluşturulan geçici ekran görüntüsü telefondan ve yerel Temp'ten silindi. Kullanıcı fotoğrafı repoya/sohbete eklenmedi. Kod değişmedi; derleme/test çalıştırılmadı. Sıradaki telefon kontrolü düşük ışık ve netlik/bulanıklık etkisinin gözlenmesi.
+
+### 2026-11-14 08:54 — Codex GPT-6 — 08:53 ışıklar kapalı karesi
+- Kullanıcı ışıkları kapatıp 08:53'te fotoğraf çekti. Güncel ekran saat 08:53; yerel yakalama zamanı 08:53:26, sonuç ekranı güncel. ÖN kamera, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, 1728×2304. Görsel karanlık/grenli; yüz ve iki iris landmark'ı bulundu, görüntü içinde.
+- M3: yaw −1.77°, pitch +8.71°, roll +0.91°, `COLUMN_MAJOR`; göz açıklığı 0.34, ortalama parlaklık 98.03/255, Laplace varyansı 122.68. Karar `UNDETERMINED`, ret yok; eşikler/ölçümler eksik.
+- 08:48 aydınlık karesine (parlaklık 157.05, Laplace 103.14) göre bu kare daha düşük parlaklık gösterdi; keskinlik göstergesi düşmedi. Baş açısı aynı değil (pitch farkı), tek çift ve eşiksiz ölçümler kalite kabulü vermez. Yüz tespiti bu karanlık karede sürdü.
+- İnceleme için oluşturulan geçici ekran görüntüsü telefondan ve yerel Temp'ten silindi. Kullanıcı fotoğrafı repoya/sohbete eklenmedi. Kod değişmedi; derleme/test çalıştırılmadı. Sıradaki telefon kontrolü normal ışıkta hafif hareket/bulanıklık karesi.
+
+### 2026-11-14 08:57 — Codex GPT-6 — 08:56 hareket bulanıklığı karesi
+- Kullanıcı ışıkları açıp düz bakarken telefonu hareket ettirerek 08:56'da çektiğini bildirdi. Ekran durumu 08:56; yerel yakalama zamanı 08:56:42. ÖN kamera, dönüş 0°, EXIF 1 NORMAL, `includesMirror=false`, 1728×2304. Görüntüde belirgin hareket bulanıklığı var; yüz/468/473 bulundu ve görüntü içinde.
+- M3: yaw −4.80°, pitch −1.49°, roll +0.75°, `COLUMN_MAJOR`; göz açıklığı 0.29, parlaklık 156.23/255, Laplace varyansı 68.38. Karar `UNDETERMINED`, ret yok; eşikler/ölçümler eksik.
+- 08:48 net/açık göz karesinde parlaklık 157.05, Laplace 103.14 idi. 08:56 hareket karesinde parlaklık benzer kalırken Laplace varyansı daha düşük; bu, keskinlik metriğinin bulanıklığa yanıt vermesiyle uyumlu. Hareket bulanıklığı insan gözüyle de görünüyor. Eşik belirleme veya kabul/ret doğrulaması değildir.
+- İnceleme için oluşturulan geçici ekran görüntüsü telefondan ve yerel Temp'ten silindi. Kullanıcı fotoğrafı repoya/sohbete eklenmedi. Kod değişmedi; derleme/test çalıştırılmadı. M3 tüm kalite eşikleri null olduğundan `UNDETERMINED`; kullanıcı/danışman onaylı eşik kararı bekleniyor.
+
+### 2026-11-14 08:59 — Codex GPT-6 — M3 eşikleri kullanıcı yanıtı
+- Kullanıcı danışmanının M3 kalite eşikleri vermediğini bildirdi.
+- Eşik uydurulmaması kararı korundu; pose, göz açıklığı, parlaklık ve keskinlik eşikleri `null`, kalite kararı `UNDETERMINED`; M3/Faz 3 Bitti değil. Açık soru güncellendi; kod/derleme/test değişikliği yok.
 
 ### 2026-11-14 — Claude (sohbet arayüzü) — Proje tanımı
 - Ödev içindekiler dosyası okundu, uygulama kapsamı çıkarıldı.
@@ -499,3 +637,8 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 - Yerel ekran görüntüsünde kırmızı 468 ve mavi 473 noktaları ilgili iris bölgelerinin merkezine yakın görünüyor; bu yalnızca modelin görsel ön incelemesidir, kullanıcıdan merkezleme kabulü henüz alınmadı. Nokta koordinatları PROGRESS'e kaydedilmedi. Fotoğraf uygulamanın özel cache'inde; repoya veya kullanıcı sohbetine eklenmedi.
 - Kod değişmedi; derleme/otomatik test çalıştırılmadı. Ekran yakalama dosyası inceleme sonrası Temp'ten silindi.
 - Faz 3/M1: Gerçek yüzde inference başarılı; göz merkezi yerleşimi kullanıcı teyidi bekliyor. Bir sonraki M3 kapsamı (yaw/pitch/roll ve kalite kapıları) kritik modüldür; Claude Sonnet 5.5'e devredilecek, Codex kod yazmayacak.
+
+### 2026-11-14 09:22 — Codex GPT-6 — Kullanıcı iris merkezi doğrulaması
+- Kullanıcı 09:22'de çektiği fotoğrafta kırmızı 468 ve mavi 473 işaretlerinin ikisinin de iris merkezinde olduğunu telefonda gözle doğruladığını bildirdi. Fotoğraf depoya/sohbete eklenmedi; görsel dosya Codex tarafından incelenmedi.
+- Faz 3'te gerçek yüzde iris işaretlerinin görsel doğrulama kabulü kullanıcı bildirimiyle karşılandı. M3 kalite eşikleri hâlâ `null`; `UNDETERMINED` davranışı korunuyor, çünkü danışman onayı veya gerçek ölçüm hatası verisi yok.
+- Claude'un eşik değerlendirmesi alındı; bu oturumda yalnızca `PROGRESS.md` değişti. Kod, test, derleme ve telefona kurulum yapılmadı.
