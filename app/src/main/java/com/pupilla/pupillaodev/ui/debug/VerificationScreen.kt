@@ -52,6 +52,11 @@ import com.pupilla.pupillaodev.camera.ImageLoadResult
 import com.pupilla.pupillaodev.camera.OrientedImage
 import com.pupilla.pupillaodev.camera.OrientedImageLoader
 import com.pupilla.pupillaodev.measure.CalibrationResult
+import com.pupilla.pupillaodev.measure.BinocularPd
+import com.pupilla.pupillaodev.measure.BinocularPdResult
+import com.pupilla.pupillaodev.measure.IrisCalibration
+import com.pupilla.pupillaodev.measure.IrisCalibrationResult
+import com.pupilla.pupillaodev.measure.QualityVerdict
 import com.pupilla.pupillaodev.ui.calibration.CardCalibrationScreen
 import com.pupilla.pupillaodev.vision.FaceLandmarkerRunner
 import com.pupilla.pupillaodev.vision.FaceQualityAnalyzer
@@ -76,6 +81,7 @@ private sealed interface ScreenState {
         val image: OrientedImage,
         val displayRotationDegrees: Int,
         val iris: IrisMappingResult,
+        val irisCalibration: IrisCalibrationResult,
         val quality: QualityAnalysis? = null,
     ) : ScreenState
 }
@@ -111,6 +117,7 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     var observedEye by remember { mutableStateOf(ObservedEye468.NOT_SET) }
     var calibrating by remember { mutableStateOf(false) }
     var calibration by remember { mutableStateOf<CalibrationResult.Success?>(null) }
+    var showIrisCalibration by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -157,6 +164,7 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
         observedEye = ObservedEye468.NOT_SET
         calibrating = false
         calibration = null // a scale is valid only for the photo it was marked on
+        showIrisCalibration = false
         state = ScreenState.Working
         captureFile.delete()
 
@@ -189,7 +197,15 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                                         FaceQualityAnalyzer.analyze(image.bitmap, image.imageSpace, it, Config.QUALITY_THRESHOLDS)
                                     }
                                 }
-                                state = ScreenState.Ready(image, rotationDegrees, iris, quality)
+                                val irisCalibration = when {
+                                    iris is IrisMappingResult.Failure -> IrisCalibrationResult.Failure(iris.reason)
+                                    quality?.report?.verdict == QualityVerdict.REJECTED ->
+                                        IrisCalibrationResult.Failure("Fotoğraf kalite kontrolünde reddedildi.")
+                                    run is LandmarkRunResult.Success ->
+                                        IrisCalibration.calibrate(run.landmarks, image.imageSpace)
+                                    else -> IrisCalibrationResult.Failure("İris kenar noktaları bulunamadı.")
+                                }
+                                state = ScreenState.Ready(image, rotationDegrees, iris, irisCalibration, quality)
                             }
                         }
                     }
@@ -207,7 +223,11 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
         // Full-screen: the zoomable photo must not sit inside the scrolling column below.
         CardCalibrationScreen(
             image = readyForCalibration.image,
-            onConfirmed = { calibration = it; calibrating = false },
+            onConfirmed = {
+                calibration = it
+                showIrisCalibration = false
+                calibrating = false
+            },
             onCancel = { calibrating = false },
             modifier = modifier,
         )
@@ -300,6 +320,8 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                     viewportMaxHeight,
                     calibration?.takeIf { it.imageSpace === s.image.imageSpace },
                     { calibrating = true },
+                    showIrisCalibration,
+                    { showIrisCalibration = !showIrisCalibration },
                 )
             }
         }
@@ -317,6 +339,8 @@ private fun ReadyContent(
     viewportHeight: androidx.compose.ui.unit.Dp,
     calibration: CalibrationResult.Success?,
     onCalibrate: () -> Unit,
+    showIrisCalibration: Boolean,
+    onToggleIrisCalibration: () -> Unit,
 ) {
     val image = s.image
     val orientation = image.sourceOrientation
@@ -343,13 +367,15 @@ private fun ReadyContent(
             Column(
                 modifier = Modifier.weight(0.62f).fillMaxHeight().verticalScroll(rememberScrollState())
             ) {
-                ReadyDetails(s, observedMirror, onMirror, observedEye, onEye, calibration, onCalibrate)
+                ReadyDetails(s, observedMirror, onMirror, observedEye, onEye, calibration, onCalibrate,
+                    showIrisCalibration, onToggleIrisCalibration)
             }
         }
     } else {
         IrisDebugOverlay(image = image, centers = centers)
         Spacer(Modifier.height(8.dp))
-        ReadyDetails(s, observedMirror, onMirror, observedEye, onEye, calibration, onCalibrate)
+        ReadyDetails(s, observedMirror, onMirror, observedEye, onEye, calibration, onCalibrate,
+            showIrisCalibration, onToggleIrisCalibration)
     }
 }
 
@@ -362,6 +388,8 @@ private fun ReadyDetails(
     onEye: (ObservedEye468) -> Unit,
     calibration: CalibrationResult.Success?,
     onCalibrate: () -> Unit,
+    showIrisCalibration: Boolean,
+    onToggleIrisCalibration: () -> Unit,
 ) {
     val image = s.image
     val orientation = image.sourceOrientation
@@ -395,6 +423,40 @@ private fun ReadyDetails(
         )
     }
     Button(onClick = onCalibrate) { Text(if (calibration == null) "Kartla kalibre et" else "Kalibrasyonu yeniden yap") }
+
+    Spacer(Modifier.height(8.dp))
+    when (val iris = s.iris) {
+        is IrisMappingResult.Failure -> Text("Binoküler PD ölçülemedi: ${iris.reason}")
+        is IrisMappingResult.Success -> when (
+            val pd = BinocularPd.measure(iris.centers, calibration, s.quality?.report?.verdict)
+        ) {
+            is BinocularPdResult.Failure -> Text("Binoküler PD ölçülemedi: ${pd.error.messageTr}")
+            is BinocularPdResult.Success -> {
+                val pdMm = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pd.pdMm)
+                val pdPx = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pd.pdPx)
+                Text("Binoküler PD: $pdMm mm ($pdPx piksel)")
+                Text("Kart ile gözler farklı derinlikteyse ölçüm sapabilir.")
+            }
+        }
+    }
+
+    Button(onClick = onToggleIrisCalibration) {
+        Text(if (showIrisCalibration) "Yedek kalibrasyonu gizle" else "Yedek kalibrasyon (iris)")
+    }
+    if (showIrisCalibration) {
+        when (val result = s.irisCalibration) {
+            is IrisCalibrationResult.Failure -> Text("Yedek kalibrasyon ölçülemedi: ${result.reason}")
+            is IrisCalibrationResult.Success -> {
+                val scale = String.format(Locale.US, "%.5f", result.mmPerPx)
+                Text("Yedek kalibrasyon (iris): $scale mm/piksel")
+                Text("İki irisin ortalama çapı: ${fmt(result.meanDiameterPx)} piksel")
+                Text("Yaklaşık ${fmt(result.referenceDiameterMm)} mm referans kullanılır. İris çapı kişiden kişiye değiştiği için kartla kalibrasyon daha güvenilirdir.")
+                if (s.quality?.report?.verdict == QualityVerdict.UNDETERMINED) {
+                    Text("Fotoğraf kalitesi henüz doğrulanmadı. Bu ölçek ön kontrol içindir.")
+                }
+            }
+        }
+    }
 
     Spacer(Modifier.height(12.dp))
     Text("Gözlemin: kâğıttaki R dik fotoğrafta nasıl görünüyor?")

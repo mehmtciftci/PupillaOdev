@@ -1,0 +1,53 @@
+package com.pupilla.pupillaodev.measure
+
+import com.pupilla.pupillaodev.vision.IrisCenters
+import kotlin.math.hypot
+
+enum class BinocularPdError(val messageTr: String) {
+    QUALITY_REJECTED("Fotoğraf kalite kontrolünde reddedildi."),
+    QUALITY_UNDETERMINED("Fotoğraf kalitesi doğrulanmadı."),
+    CARD_CALIBRATION_REQUIRED("Bu fotoğraf için önce kart kalibrasyonunu onayla."),
+    DIFFERENT_IMAGES("Kart ölçeği ve iris merkezleri farklı fotoğraflara ait."),
+    IRIS_OUTSIDE_IMAGE("En az bir iris merkezi görüntünün dışında."),
+    COINCIDENT_CENTERS("İki iris merkezi aynı konumda."),
+    INVALID_SCALE("Kart ölçeği geçersiz."),
+    INVALID_DISTANCE("İris merkezleri arasındaki mesafe hesaplanamadı."),
+}
+
+sealed interface BinocularPdResult {
+    data class Success(val pdPx: Double, val pdMm: Double) : BinocularPdResult
+    data class Failure(val error: BinocularPdError) : BinocularPdResult
+}
+
+/** Euclidean distance between iris centers in the oriented photo, scaled by its own card. */
+object BinocularPd {
+    fun measure(
+        centers: IrisCenters,
+        card: CalibrationResult.Success?,
+        quality: QualityVerdict?,
+    ): BinocularPdResult {
+        when (quality) {
+            QualityVerdict.REJECTED -> return BinocularPdResult.Failure(BinocularPdError.QUALITY_REJECTED)
+            QualityVerdict.UNDETERMINED, null ->
+                return BinocularPdResult.Failure(BinocularPdError.QUALITY_UNDETERMINED)
+            QualityVerdict.ACCEPTED -> Unit
+        }
+        if (card == null) return BinocularPdResult.Failure(BinocularPdError.CARD_CALIBRATION_REQUIRED)
+        val a = centers.landmark468
+        val b = centers.landmark473
+        if (card.imageSpace !== a.imageSpace || card.pointB.imageSpace !== a.imageSpace) {
+            return BinocularPdResult.Failure(BinocularPdError.DIFFERENT_IMAGES)
+        }
+        if (!centers.bothInsideImage) return BinocularPdResult.Failure(BinocularPdError.IRIS_OUTSIDE_IMAGE)
+        if (!card.mmPerPx.isFinite() || card.mmPerPx <= 0.0) {
+            return BinocularPdResult.Failure(BinocularPdError.INVALID_SCALE)
+        }
+        val pdPx = hypot(a.xPx - b.xPx, a.yPx - b.yPx)
+        if (pdPx == 0.0) return BinocularPdResult.Failure(BinocularPdError.COINCIDENT_CENTERS)
+        val pdMm = pdPx * card.mmPerPx
+        if (!pdPx.isFinite() || !pdMm.isFinite() || pdMm <= 0.0) {
+            return BinocularPdResult.Failure(BinocularPdError.INVALID_DISTANCE)
+        }
+        return BinocularPdResult.Success(pdPx, pdMm)
+    }
+}

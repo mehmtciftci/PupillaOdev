@@ -19,6 +19,9 @@ object Config {
     /** ISO/IEC 7810 ID-1 card width in mm (long edge); PROJECT_SPEC §2.3 primary calibration reference. */
     const val ID1_CARD_WIDTH_MM = 85.60
 
+    /** Approximate population reference in PROJECT_SPEC §2.3; Google Research, MediaPipe Iris (2020). */
+    const val IRIS_REFERENCE_DIAMETER_MM = 11.7
+
     /**
      * GEÇİCİ, yalnızca arayüz: işaretleme ekranındaki yakınlaştırma sınırları (1.0 = tüm fotoğraf).
      * Ölçüm sonucunu etkilemez; en yüksek değer telefonda kullanılabilirliğe göre ayarlanmalı.

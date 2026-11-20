@@ -1,5 +1,6 @@
 package com.pupilla.pupillaodev.ui.calibration
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Paint
 import androidx.activity.compose.BackHandler
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
@@ -99,14 +103,8 @@ fun CardCalibrationScreen(
         else -> "Dört nokta seçildi."
     }
 
-    Column(modifier.safeDrawingPadding().padding(12.dp)) {
-        Text("Kart kalibrasyonu")
-        Text(instruction)
-        Text("İki parmakla sıkıştırarak yakınlaştırın, tek parmakla sürükleyerek kaydırın; kart ucunu yakınlaştırıp dokunun.")
-        notice?.let { Text(it) }
-        Spacer(Modifier.height(8.dp))
-
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+    val pickerContent by rememberUpdatedState<@Composable (Modifier) -> Unit>({ pickerModifier ->
+        Box(pickerModifier) {
             ImagePointPicker(
                 image = image,
                 points = points,
@@ -125,8 +123,23 @@ fun CardCalibrationScreen(
             )
         }
 
+    })
+    // Keep the same picker composition when moving between the vertical and horizontal layouts.
+    val photoPicker = remember(image) {
+        movableContentOf<Modifier> { pickerModifier -> pickerContent(pickerModifier) }
+    }
+
+    val header: @Composable () -> Unit = {
+        Text("Kart kalibrasyonu")
+        Text(instruction)
+        Text("İki parmakla sıkıştırarak yakınlaştırın, tek parmakla sürükleyerek kaydırın; kart ucunu yakınlaştırıp dokunun.")
+        notice?.let { Text(it) }
         Spacer(Modifier.height(8.dp))
-        Column(Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
+
+    }
+    val controls: @Composable (Modifier) -> Unit = { resultModifier ->
+        Spacer(Modifier.height(8.dp))
+        Column(Modifier.fillMaxWidth().then(resultModifier)) {
             points.forEachIndexed { i, p ->
                 Text("Nokta ${i + 1}: ${fmt(p.xPx, 1)}, ${fmt(p.yPx, 1)} piksel")
             }
@@ -178,6 +191,23 @@ fun CardCalibrationScreen(
                 enabled = calibration != null,
                 onClick = { calibration?.let(onConfirmed) },
             ) { Text("Kalibrasyonu onayla") }
+        }
+    }
+
+    val screenModifier = modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)
+    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        Row(screenModifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            photoPicker(Modifier.weight(1f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                header()
+                controls(Modifier)
+            }
+        }
+    } else {
+        Column(screenModifier) {
+            header()
+            photoPicker(Modifier.weight(1f).fillMaxWidth())
+            controls(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()))
         }
     }
 }
