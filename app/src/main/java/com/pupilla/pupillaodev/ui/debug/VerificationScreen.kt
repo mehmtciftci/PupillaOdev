@@ -3,8 +3,10 @@ package com.pupilla.pupillaodev.ui.debug
 import android.Manifest
 import android.content.res.Configuration
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
@@ -30,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.pupilla.pupillaodev.Config
+import com.pupilla.pupillaodev.data.CapturedPhotoStore
 import com.pupilla.pupillaodev.camera.CameraFacing
 import com.pupilla.pupillaodev.camera.ImageLoadResult
 import com.pupilla.pupillaodev.camera.OrientedImage
@@ -66,6 +70,7 @@ import com.pupilla.pupillaodev.vision.LandmarkMapper
 import com.pupilla.pupillaodev.vision.LandmarkRunResult
 import com.pupilla.pupillaodev.vision.QualityAnalysis
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -79,7 +84,7 @@ private sealed interface ScreenState {
     data class Failed(val reason: String) : ScreenState
     data class Ready(
         val image: OrientedImage,
-        val displayRotationDegrees: Int,
+        val displayRotationDegrees: Int?,
         val iris: IrisMappingResult,
         val irisCalibration: IrisCalibrationResult,
         val quality: QualityAnalysis? = null,
@@ -116,8 +121,91 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     var observedMirror by remember { mutableStateOf(ObservedMirror.NOT_SET) }
     var observedEye by remember { mutableStateOf(ObservedEye468.NOT_SET) }
     var calibrating by remember { mutableStateOf(false) }
+    var showingResult by remember { mutableStateOf(false) }
     var calibration by remember { mutableStateOf<CalibrationResult.Success?>(null) }
     var showIrisCalibration by remember { mutableStateOf(false) }
+    var galleryPickerOpen by remember { mutableStateOf(false) }
+    var saveCaptures by remember { mutableStateOf(false) }
+    var saveStatus by remember { mutableStateOf("") }
+    var savedCaptureCount by remember { mutableIntStateOf(0) }
+    val storagePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        saveCaptures = it
+        if (!it) saveStatus = "Galeriye kaydetmek için depolama izni gerekli."
+    }
+
+    fun resetPhotoState() {
+        observedMirror = ObservedMirror.NOT_SET
+        observedEye = ObservedEye468.NOT_SET
+        calibrating = false
+        showingResult = false
+        calibration = null
+        showIrisCalibration = false
+        state = ScreenState.Working
+    }
+
+    suspend fun processPhoto(file: File, facing: CameraFacing, rotationDegrees: Int?) {
+        try {
+            val loaded = withContext(Dispatchers.IO) { OrientedImageLoader().load(file, facing) }
+            when (loaded) {
+                is ImageLoadResult.Failure -> state = ScreenState.Failed(loaded.reason)
+                is ImageLoadResult.Success -> {
+                    val image = loaded.image
+                    val run = withContext(Dispatchers.Default) { runner.detect(image.bitmap) }
+                    val iris = when (run) {
+                        is LandmarkRunResult.Success -> LandmarkMapper.irisCenters(run.landmarks, image.imageSpace)
+                        LandmarkRunResult.NoFace -> IrisMappingResult.Failure("Yüz bulunamadı.")
+                        is LandmarkRunResult.Error -> IrisMappingResult.Failure(run.reason)
+                    }
+                    val quality = withContext(Dispatchers.Default) {
+                        (run as? LandmarkRunResult.Success)?.let {
+                            FaceQualityAnalyzer.analyze(image.bitmap, image.imageSpace, it, Config.QUALITY_THRESHOLDS)
+                        }
+                    }
+                    val irisCalibration = when {
+                        iris is IrisMappingResult.Failure -> IrisCalibrationResult.Failure(iris.reason)
+                        quality?.report?.verdict == QualityVerdict.REJECTED ->
+                            IrisCalibrationResult.Failure("Fotoğraf kalite kontrolünde reddedildi.")
+                        run is LandmarkRunResult.Success ->
+                            IrisCalibration.calibrate(run.landmarks, image.imageSpace)
+                        else -> IrisCalibrationResult.Failure("İris kenar noktaları bulunamadı.")
+                    }
+                    state = ScreenState.Ready(image, rotationDegrees, iris, irisCalibration, quality)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            state = ScreenState.Failed("Fotoğraf işlenemedi. Başka bir fotoğraf seçin veya tekrar çekin.")
+        }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        galleryPickerOpen = false
+        if (uri != null) {
+            resetPhotoState()
+            scope.launch {
+                var importedFile: File? = null
+                try {
+                    val file = withContext(Dispatchers.IO) {
+                        File.createTempFile("gallery_import_", ".image", context.cacheDir)
+                    }
+                    importedFile = file
+                    withContext(Dispatchers.IO) {
+                        val input = context.contentResolver.openInputStream(uri)
+                            ?: throw java.io.IOException("Seçilen fotoğraf açılamadı.")
+                        input.use { source -> file.outputStream().use { target -> source.copyTo(target) } }
+                    }
+                    processPhoto(file, CameraFacing.UNKNOWN, null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    state = ScreenState.Failed("Galerideki fotoğraf okunamadı. Başka bir fotoğraf seçin.")
+                } finally {
+                    importedFile?.delete()
+                }
+            }
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -159,13 +247,9 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
             if (lensFacing == CameraSelector.LENS_FACING_FRONT) CameraFacing.FRONT else CameraFacing.BACK
         capture.targetRotation = display.rotation
         val rotationDegrees = surfaceRotationToDegrees(capture.targetRotation)
+        val saveThisCapture = saveCaptures
 
-        observedMirror = ObservedMirror.NOT_SET
-        observedEye = ObservedEye468.NOT_SET
-        calibrating = false
-        calibration = null // a scale is valid only for the photo it was marked on
-        showIrisCalibration = false
-        state = ScreenState.Working
+        resetPhotoState()
         captureFile.delete()
 
         // CameraX records this choice in saved-image orientation metadata; the real R test remains required.
@@ -178,36 +262,20 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                     scope.launch {
-                        val loaded = withContext(Dispatchers.IO) {
-                            OrientedImageLoader().load(captureFile, facingAtCapture)
-                        }
-                        when (loaded) {
-                            is ImageLoadResult.Failure -> state = ScreenState.Failed(loaded.reason)
-                            is ImageLoadResult.Success -> {
-                                val image = loaded.image
-                                val run = withContext(Dispatchers.Default) { runner.detect(image.bitmap) }
-                                val iris = when (run) {
-                                    is LandmarkRunResult.Success ->
-                                        LandmarkMapper.irisCenters(run.landmarks, image.imageSpace)
-                                    LandmarkRunResult.NoFace -> IrisMappingResult.Failure("Yüz bulunamadı.")
-                                    is LandmarkRunResult.Error -> IrisMappingResult.Failure(run.reason)
+                        if (saveThisCapture) {
+                            try {
+                                val name = withContext(Dispatchers.IO) {
+                                    CapturedPhotoStore.save(context.contentResolver, captureFile)
                                 }
-                                val quality = withContext(Dispatchers.Default) {
-                                    (run as? LandmarkRunResult.Success)?.let {
-                                        FaceQualityAnalyzer.analyze(image.bitmap, image.imageSpace, it, Config.QUALITY_THRESHOLDS)
-                                    }
-                                }
-                                val irisCalibration = when {
-                                    iris is IrisMappingResult.Failure -> IrisCalibrationResult.Failure(iris.reason)
-                                    quality?.report?.verdict == QualityVerdict.REJECTED ->
-                                        IrisCalibrationResult.Failure("Fotoğraf kalite kontrolünde reddedildi.")
-                                    run is LandmarkRunResult.Success ->
-                                        IrisCalibration.calibrate(run.landmarks, image.imageSpace)
-                                    else -> IrisCalibrationResult.Failure("İris kenar noktaları bulunamadı.")
-                                }
-                                state = ScreenState.Ready(image, rotationDegrees, iris, irisCalibration, quality)
+                                savedCaptureCount += 1
+                                saveStatus = "Galeriye kaydedildi ($savedCaptureCount): $name"
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                saveStatus = "Bu fotoğraf galeriye kaydedilemedi. Yeni çekimden önce kaydı kontrol edin."
                             }
                         }
+                        processPhoto(captureFile, facingAtCapture, rotationDegrees)
                     }
                 }
 
@@ -227,8 +295,29 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                 calibration = it
                 showIrisCalibration = false
                 calibrating = false
+                showingResult = true
             },
             onCancel = { calibrating = false },
+            modifier = modifier,
+        )
+        return
+    }
+
+    if (showingResult && readyForCalibration != null) {
+        PdResultScreen(
+            centers = (readyForCalibration.iris as? IrisMappingResult.Success)?.centers,
+            irisFailureReason = (readyForCalibration.iris as? IrisMappingResult.Failure)?.reason,
+            calibration = calibration,
+            quality = readyForCalibration.quality,
+            cameraFacing = readyForCalibration.image.cameraFacing,
+            exifValue = readyForCalibration.image.sourceOrientation.exifValue,
+            onBack = { showingResult = false },
+            onRecalibrate = { calibrating = true },
+            onNewMeasurement = {
+                resetPhotoState()
+                saveStatus = ""
+                state = ScreenState.Idle
+            },
             modifier = modifier,
         )
         return
@@ -238,26 +327,64 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier = modifier) {
         val viewportMaxHeight = maxHeight
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-            Text("M1 doğrulama ekranı (geçici)")
+            Text("PupilÖlç")
+            Text("Çekim rehberi: Kamera göz hizasında olsun. Yüz ve kart aynı fotoğrafta görünsün; kart gözleri kapatmasın.")
             Spacer(Modifier.height(8.dp))
+
+            Button(
+                enabled = state !is ScreenState.Working && !galleryPickerOpen,
+                onClick = {
+                    try {
+                        galleryPickerOpen = true
+                        galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    } catch (_: Exception) {
+                        galleryPickerOpen = false
+                        cameraError = "Fotoğraf seçici açılamadı."
+                    }
+                },
+            ) { Text("Galeriden fotoğraf yükle") }
+            Text("Yüz ve kart aynı fotoğrafta görünmeli. Yükledikten sonra kartı yeniden kalibre edin.")
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(
+                    checked = saveCaptures,
+                    enabled = state !is ScreenState.Working && !galleryPickerOpen,
+                    onCheckedChange = { enabled ->
+                        if (enabled && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        } else {
+                            saveCaptures = enabled
+                        }
+                    },
+                )
+                Text("Yeni çekimleri galeriye kaydet")
+            }
+            if (saveCaptures) {
+                Text("Her yeni kamera çekiminin orijinali galeriye kaydedilir. İki çekimi peş peşe alıp sonra galeriden açabilirsiniz.")
+            }
+            if (saveStatus.isNotEmpty()) Text(saveStatus)
 
             if (!hasPermission) {
                 Text("Kamera izni gerekli.")
                 Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
                     Text("Kamera iznini ver")
                 }
-                return@Column
+                if (state !is ScreenState.Ready && state !is ScreenState.Working) return@Column
             }
 
             val switchCamera = {
                 lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK)
                     CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
             }
-            val captureEnabled = imageCapture != null && state !is ScreenState.Working
+            val captureEnabled = hasPermission && imageCapture != null &&
+                state !is ScreenState.Working && !galleryPickerOpen
 
             if (state is ScreenState.Ready) {
                 Row {
-                    Button(enabled = state !is ScreenState.Working, onClick = switchCamera) {
+                    Button(enabled = hasPermission && state !is ScreenState.Working && !galleryPickerOpen, onClick = switchCamera) {
                         Text(if (lensFacing == CameraSelector.LENS_FACING_BACK) "Ön kameraya geç" else "Arka kameraya geç")
                     }
                     Spacer(Modifier.padding(4.dp))
@@ -265,7 +392,7 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                         Text("Fotoğraf çek")
                     }
                 }
-            } else if (isLandscape) {
+            } else if (hasPermission && isLandscape) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BoxWithConstraints(
                         modifier = Modifier.weight(1f).height(viewportMaxHeight * 0.72f),
@@ -279,7 +406,7 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Button(enabled = state !is ScreenState.Working, onClick = switchCamera) {
+                        Button(enabled = state !is ScreenState.Working && !galleryPickerOpen, onClick = switchCamera) {
                             Text(if (lensFacing == CameraSelector.LENS_FACING_BACK) "Ön kameraya geç" else "Arka kameraya geç")
                         }
                         Spacer(Modifier.height(8.dp))
@@ -288,13 +415,13 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                         }
                     }
                 }
-            } else {
+            } else if (hasPermission) {
                 AndroidView(
                     factory = { previewView },
                     modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f),
                 )
                 Row {
-                    Button(enabled = state !is ScreenState.Working, onClick = switchCamera) {
+                    Button(enabled = state !is ScreenState.Working && !galleryPickerOpen, onClick = switchCamera) {
                         Text(if (lensFacing == CameraSelector.LENS_FACING_BACK) "Ön kameraya geç" else "Arka kameraya geç")
                     }
                     Spacer(Modifier.padding(4.dp))
@@ -394,33 +521,42 @@ private fun ReadyDetails(
     val image = s.image
     val orientation = image.sourceOrientation
 
-    Text("Kamera:${if (image.cameraFacing == CameraFacing.FRONT) "ÖN" else "ARKA"}")
-    Text("Ekran dönüşü (çekim anı): ${s.displayRotationDegrees}°")
-    Text("EXIF yönü: ${orientation.exifValue} (${orientation.name})")
-    Text("includesMirror (EXIF'te ayna var mı): ${orientation.includesMirror}")
-    Text("Dik bitmap: ${image.imageSpace.width} x ${image.imageSpace.height} px")
-    when (val iris = s.iris) {
-        is IrisMappingResult.Failure -> Text("İris noktaları yok: ${iris.reason}")
-        is IrisMappingResult.Success -> {
-            val c = iris.centers
-            Text("468 (kırmızı): ${fmt(c.landmark468.xPx)}, ${fmt(c.landmark468.yPx)} px | görüntü içinde: ${c.landmark468.isInsideImage}")
-            Text("473 (mavi): ${fmt(c.landmark473.xPx)}, ${fmt(c.landmark473.yPx)} px | görüntü içinde: ${c.landmark473.isInsideImage}")
-            Text("Sağ/sol eşleme: doğrulanmadı (bu ekran ölçüm sonucuna bağlı değil).")
-        }
+    var showPhotoInformation by remember(image) { mutableStateOf(false) }
+    Button(onClick = { showPhotoInformation = !showPhotoInformation }) {
+        Text(if (showPhotoInformation) "Fotoğraf bilgilerini gizle" else "Fotoğraf bilgileri")
     }
+    if (showPhotoInformation) {
+        Text("Kamera: ${image.cameraFacing.labelTr}")
+        Text("Ekran dönüşü (çekim anı): ${s.displayRotationDegrees?.let { "$it°" } ?: "bilinmiyor"}")
+        if (image.cameraFacing == CameraFacing.UNKNOWN) {
+            Text("Galeri fotoğrafı: orijinal fotoğrafı kullanın. Eksik EXIF yönü döndürme yapılmadan işlenir; görüntünün doğru yönde olduğunu kontrol edin.")
+        }
+        Text("EXIF yönü: ${orientation.exifValue} (${orientation.name})")
+        Text("includesMirror (EXIF'te ayna var mı): ${orientation.includesMirror}")
+        Text("Dik bitmap: ${image.imageSpace.width} x ${image.imageSpace.height} px")
+        when (val iris = s.iris) {
+            is IrisMappingResult.Failure -> Text("İris noktaları yok: ${iris.reason}")
+            is IrisMappingResult.Success -> {
+                val c = iris.centers
+                Text("468 (kırmızı): ${fmt(c.landmark468.xPx)}, ${fmt(c.landmark468.yPx)} px | görüntü içinde: ${c.landmark468.isInsideImage}")
+                Text("473 (mavi): ${fmt(c.landmark473.xPx)}, ${fmt(c.landmark473.yPx)} px | görüntü içinde: ${c.landmark473.isInsideImage}")
+                Text("Sağ/sol eşleme: doğrulanmadı (bu ekran ölçüm sonucuna bağlı değil).")
+            }
+        }
 
-    PoseQualityPanel(s.quality)
+        PoseQualityPanel(s.quality)
 
-    Spacer(Modifier.height(12.dp))
-    if (calibration == null) {
-        Text("Kalibrasyon: yapılmadı.")
-    } else {
-        Text("Kalibrasyon (kart): ${String.format(Locale.US, "%.5f", calibration.mmPerPx)} mm/piksel")
-        Text(
-            "Kart ucu 1: ${fmt(calibration.pointA.xPx)}, ${fmt(calibration.pointA.yPx)} px | " +
-                "uç 2: ${fmt(calibration.pointB.xPx)}, ${fmt(calibration.pointB.yPx)} px | " +
-                "mesafe: ${fmt(calibration.distancePx)} px"
-        )
+        Spacer(Modifier.height(12.dp))
+        if (calibration == null) {
+            Text("Kalibrasyon: yapılmadı.")
+        } else {
+            Text("Kalibrasyon (kart): ${String.format(Locale.US, "%.5f", calibration.mmPerPx)} mm/piksel")
+            Text(
+                "Kart ucu 1: ${fmt(calibration.pointA.xPx)}, ${fmt(calibration.pointA.yPx)} px | " +
+                    "uç 2: ${fmt(calibration.pointB.xPx)}, ${fmt(calibration.pointB.yPx)} px | " +
+                    "mesafe: ${fmt(calibration.distancePx)} px"
+            )
+        }
     }
     Button(onClick = onCalibrate) { Text(if (calibration == null) "Kartla kalibre et" else "Kalibrasyonu yeniden yap") }
 
@@ -439,6 +575,14 @@ private fun ReadyDetails(
             }
         }
     }
+
+    PdComparisonPanel(
+        centers = (s.iris as? IrisMappingResult.Success)?.centers,
+        calibration = calibration,
+        quality = s.quality,
+        cameraFacing = image.cameraFacing,
+        exifValue = orientation.exifValue,
+    )
 
     Button(onClick = onToggleIrisCalibration) {
         Text(if (showIrisCalibration) "Yedek kalibrasyonu gizle" else "Yedek kalibrasyon (iris)")
@@ -459,28 +603,34 @@ private fun ReadyDetails(
     }
 
     Spacer(Modifier.height(12.dp))
-    Text("Gözlemin: kâğıttaki R dik fotoğrafta nasıl görünüyor?")
-    ObservedMirror.entries.forEach {
-        FilterChip(selected = it == observedMirror, onClick = { onMirror(it) }, label = { Text(it.label) })
+    var showDeveloperObservations by remember(image) { mutableStateOf(false) }
+    Button(onClick = { showDeveloperObservations = !showDeveloperObservations }) {
+        Text(if (showDeveloperObservations) "Geliştirici gözlemlerini gizle" else "Geliştirici gözlemleri")
     }
-    if (mirrorObservationConflicts(orientation.includesMirror, observedMirror)) {
-        Text("UYARI: Gözlemin EXIF tahminiyle uyuşmuyor. Bu satırı olduğu gibi PROGRESS'e yaz.")
-    }
+    if (showDeveloperObservations) {
+        Text("Gözlemin: kâğıttaki R dik fotoğrafta nasıl görünüyor?")
+        ObservedMirror.entries.forEach {
+            FilterChip(selected = it == observedMirror, onClick = { onMirror(it) }, label = { Text(it.label) })
+        }
+        if (mirrorObservationConflicts(orientation.includesMirror, observedMirror)) {
+            Text("UYARI: Gözlemin EXIF tahminiyle uyuşmuyor. Bu satırı olduğu gibi PROGRESS'e yaz.")
+        }
 
-    Spacer(Modifier.height(8.dp))
-    Text("Gözlemin: kırmızı nokta (468) hangi gözünde? (yanağına işaret koyarak bak)")
-    ObservedEye468.entries.forEach {
-        FilterChip(selected = it == observedEye, onClick = { onEye(it) }, label = { Text(it.label) })
-    }
+        Spacer(Modifier.height(8.dp))
+        Text("Gözlemin: kırmızı nokta (468) hangi gözünde? (yanağına işaret koyarak bak)")
+        ObservedEye468.entries.forEach {
+            FilterChip(selected = it == observedEye, onClick = { onEye(it) }, label = { Text(it.label) })
+        }
 
-    Spacer(Modifier.height(8.dp))
-    Text("PROGRESS tablosuna elle yazılacak satır:")
-    Text(
-        formatRecordLine(
-            image.cameraFacing, s.displayRotationDegrees, orientation.exifValue,
-            orientation.name, orientation.includesMirror, observedMirror, observedEye,
+        Spacer(Modifier.height(8.dp))
+        Text("PROGRESS tablosuna elle yazılacak satır:")
+        Text(
+            formatRecordLine(
+                image.cameraFacing, s.displayRotationDegrees, orientation.exifValue,
+                orientation.name, orientation.includesMirror, observedMirror, observedEye,
+            )
         )
-    )
+    }
 }
 
 private fun fmt(v: Double) = String.format(Locale.US, "%.1f", v)

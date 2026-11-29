@@ -36,14 +36,15 @@ fun surfaceRotationToDegrees(surfaceRotation: Int): Int = when (surfaceRotation)
 /** One line to paste by hand into PROGRESS.md. The screen does not persist it. */
 fun formatRecordLine(
     facing: CameraFacing,
-    displayRotationDegrees: Int,
+    displayRotationDegrees: Int?,
     exifValue: Int,
     exifName: String,
     includesMirror: Boolean,
     observedMirror: ObservedMirror,
     observedEye: ObservedEye468,
 ): String {
-    val cam = if (facing == CameraFacing.FRONT) "ÖN" else "ARKA"
-    return "Kamera=$cam | Ekran dönüşü=$displayRotationDegrees° | EXIF=$exifValue ($exifName) | " +
+    val cam = facing.labelTr
+    val rotation = displayRotationDegrees?.let { "$it°" } ?: "bilinmiyor"
+    return "Kamera=$cam | Ekran dönüşü=$rotation | EXIF=$exifValue ($exifName) | " +
         "includesMirror=$includesMirror | R testi=${observedMirror.label} | 468=${observedEye.label}"
 }

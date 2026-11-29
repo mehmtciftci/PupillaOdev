@@ -32,6 +32,14 @@ object BinocularPd {
                 return BinocularPdResult.Failure(BinocularPdError.QUALITY_UNDETERMINED)
             QualityVerdict.ACCEPTED -> Unit
         }
+        return calculateForValidation(centers, card)
+    }
+
+    /** Raw geometry for reference comparison only. This function does not grant quality approval. */
+    fun calculateForValidation(
+        centers: IrisCenters,
+        card: CalibrationResult.Success?,
+    ): BinocularPdResult {
         if (card == null) return BinocularPdResult.Failure(BinocularPdError.CARD_CALIBRATION_REQUIRED)
         val a = centers.landmark468
         val b = centers.landmark473

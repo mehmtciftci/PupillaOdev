@@ -14,6 +14,27 @@ class BinocularPdTest {
     private val card = cardCalibration(image)
 
     @Test
+    fun rawValidationUsesSameGeometryWhileNormalResultStillRequiresQuality() {
+        val raw = BinocularPd.calculateForValidation(centers, card) as BinocularPdResult.Success
+        assertEquals(60.0, raw.pdMm, 1e-10)
+        assertEquals(raw, BinocularPd.measure(centers, card, QualityVerdict.ACCEPTED))
+        assertEquals(failure(BinocularPdError.QUALITY_UNDETERMINED),
+            BinocularPd.measure(centers, card, QualityVerdict.UNDETERMINED))
+    }
+
+    @Test
+    fun rawValidationRetainsCardAndCoordinateGuards() {
+        assertEquals(failure(BinocularPdError.CARD_CALIBRATION_REQUIRED),
+            BinocularPd.calculateForValidation(centers, null))
+        assertEquals(failure(BinocularPdError.DIFFERENT_IMAGES),
+            BinocularPd.calculateForValidation(centers, cardCalibration(ImageSpace(800, 600))))
+        assertEquals(failure(BinocularPdError.IRIS_OUTSIDE_IMAGE),
+            BinocularPd.calculateForValidation(IrisCenters(a, b.copy(xPx = -1.0)), card))
+        assertEquals(failure(BinocularPdError.INVALID_SCALE),
+            BinocularPd.calculateForValidation(centers, card.copy(mmPerPx = Double.NaN)))
+    }
+
+    @Test
     fun usesBothPixelAxesAndTheCardScaleRegardlessOfIrisOrder() {
         // A 120 by 90 pixel offset gives 150 px. 85.60 mm over 214 px gives 0.40 mm/px.
         val result = BinocularPd.measure(centers, card, QualityVerdict.ACCEPTED) as BinocularPdResult.Success

@@ -7,6 +7,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VerificationLogicTest {
+    @Test fun galleryRecordDoesNotInventCameraOrCaptureRotation() {
+        val line = formatRecordLine(
+            CameraFacing.UNKNOWN, null, 1, "NORMAL", false,
+            ObservedMirror.NOT_SET, ObservedEye468.NOT_SET,
+        )
+        assertTrue(line.contains("Kamera=BİLİNMİYOR (galeriden seçildi)"))
+        assertTrue(line.contains("Ekran dönüşü=bilinmiyor"))
+    }
+
     @Test fun conflictOnlyWhenObservationDisagreesWithExifFlag() {
         assertFalse(mirrorObservationConflicts(true, ObservedMirror.NOT_SET))
         assertFalse(mirrorObservationConflicts(false, ObservedMirror.NOT_SET))

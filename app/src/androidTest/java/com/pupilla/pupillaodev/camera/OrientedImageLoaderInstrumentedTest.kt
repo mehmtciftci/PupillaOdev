@@ -13,6 +13,38 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class OrientedImageLoaderInstrumentedTest {
     @Test
+    fun galleryLoadKeepsCameraUnknownAndAppliesMirrorExif() {
+        val file = createJpegWithOrientation(ExifInterface.ORIENTATION_FLIP_HORIZONTAL)
+        try {
+            val result = OrientedImageLoader().load(file, CameraFacing.UNKNOWN) as ImageLoadResult.Success
+            try {
+                assertEquals(CameraFacing.UNKNOWN, result.image.cameraFacing)
+                assertEquals(ExifOrientation.FLIP_HORIZONTAL, result.image.sourceOrientation)
+                assertEquals(4, result.image.bitmap.width)
+                assertEquals(3, result.image.bitmap.height)
+            } finally {
+                result.image.bitmap.recycle()
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun galleryLoadRejectsUnreadableImage() {
+        val file = File.createTempFile(
+            "gallery-invalid-", ".image",
+            InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        )
+        try {
+            file.writeText("not an image")
+            assertTrue(OrientedImageLoader().load(file, CameraFacing.UNKNOWN) is ImageLoadResult.Failure)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun loaderAppliesExifRotationToDecodedBitmap() {
         val file = createJpegWithOrientation(ExifInterface.ORIENTATION_ROTATE_90)
         try {

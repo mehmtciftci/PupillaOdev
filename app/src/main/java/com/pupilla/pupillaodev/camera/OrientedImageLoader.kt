@@ -9,7 +9,9 @@ import java.io.File
 import java.io.IOException
 
 /** Retained capture metadata; mirror handling is based on the saved file's EXIF tag. */
-enum class CameraFacing { FRONT, BACK }
+enum class CameraFacing(val labelTr: String) {
+    FRONT("ÖN"), BACK("ARKA"), UNKNOWN("BİLİNMİYOR (galeriden seçildi)")
+}
 
 /** Decoded image whose bitmap has physically had its EXIF orientation applied. */
 class OrientedImage internal constructor(
