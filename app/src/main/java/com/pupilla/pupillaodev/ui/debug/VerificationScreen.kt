@@ -147,6 +147,14 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
         state = ScreenState.Working
     }
 
+    fun startNewMeasurement() {
+        resetPhotoState()
+        captureFile.delete()
+        saveStatus = ""
+        cameraError = null
+        state = ScreenState.Idle
+    }
+
     suspend fun processPhoto(file: File, facing: CameraFacing, rotationDegrees: Int?) {
         try {
             val loaded = withContext(Dispatchers.IO) { OrientedImageLoader().load(file, facing) }
@@ -323,56 +331,57 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
             exifValue = readyForCalibration.image.sourceOrientation.exifValue,
             onBack = { showingResult = false },
             onRecalibrate = { calibrating = true },
-            onNewMeasurement = {
-                resetPhotoState()
-                saveStatus = ""
-                state = ScreenState.Idle
-            },
+            onNewMeasurement = { startNewMeasurement() },
             modifier = modifier,
         )
         return
     }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val contentScrollState = rememberScrollState()
+    LaunchedEffect(state is ScreenState.Ready) { contentScrollState.scrollTo(0) }
     BoxWithConstraints(modifier = modifier) {
         val viewportMaxHeight = maxHeight
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-            Button(
-                enabled = state !is ScreenState.Working && !galleryPickerOpen,
-                onClick = {
-                    try {
-                        galleryPickerOpen = true
-                        galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    } catch (_: Exception) {
-                        galleryPickerOpen = false
-                        cameraError = "Fotoğraf seçici açılamadı."
-                    }
-                },
-            ) { Text("Galeriden fotoğraf yükle") }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(
-                    checked = saveCaptures,
+        Column(Modifier.fillMaxSize().verticalScroll(contentScrollState).padding(12.dp)) {
+            if (state !is ScreenState.Ready) {
+                Button(
                     enabled = state !is ScreenState.Working && !galleryPickerOpen,
-                    onCheckedChange = { enabled ->
-                        if (enabled && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
-                            PackageManager.PERMISSION_GRANTED
-                        ) {
-                            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                        } else {
-                            saveCaptures = enabled
+                    onClick = {
+                        try {
+                            galleryPickerOpen = true
+                            galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        } catch (_: Exception) {
+                            galleryPickerOpen = false
+                            cameraError = "Fotoğraf seçici açılamadı."
                         }
                     },
-                )
-                Text("Galeriye kaydet")
-            }
-            if (saveCaptures) {
-                Text("Yeni çekimler galeriye kaydedilir.")
-            }
-            if (saveStatus.isNotEmpty()) Text(saveStatus)
+                ) { Text("Galeriden fotoğraf yükle") }
 
-            if (!hasPermission) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = saveCaptures,
+                        enabled = state !is ScreenState.Working && !galleryPickerOpen,
+                        onCheckedChange = { enabled ->
+                            if (enabled && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                                PackageManager.PERMISSION_GRANTED
+                            ) {
+                                storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            } else {
+                                saveCaptures = enabled
+                            }
+                        },
+                    )
+                    Text("Galeriye kaydet")
+                }
+                if (saveCaptures) {
+                    Text("Yeni çekimler galeriye kaydedilir.")
+                }
+                if (saveStatus.isNotEmpty()) Text(saveStatus)
+
+            }
+
+            if (!hasPermission && state !is ScreenState.Ready) {
                 Text("Kamera izni gerekli.")
                 Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
                     Text("Kamera iznini ver")
@@ -388,15 +397,7 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                 state !is ScreenState.Working && !galleryPickerOpen
 
             if (state is ScreenState.Ready) {
-                Row {
-                    Button(enabled = hasPermission && state !is ScreenState.Working && !galleryPickerOpen, onClick = switchCamera) {
-                        Text(if (lensFacing == CameraSelector.LENS_FACING_BACK) "Ön kameraya geç" else "Arka kameraya geç")
-                    }
-                    Spacer(Modifier.padding(4.dp))
-                    Button(enabled = captureEnabled, onClick = { takePhoto() }) {
-                        Text("Fotoğraf çek")
-                    }
-                }
+                Button(onClick = { startNewMeasurement() }) { Text("Yeni ölçüm yap") }
             } else if (hasPermission && isLandscape) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BoxWithConstraints(
@@ -570,6 +571,8 @@ private fun ReadyDetails(
     val image = s.image
     val orientation = image.sourceOrientation
 
+    Button(onClick = onCalibrate) { Text(if (calibration == null) "Kartla kalibre et" else "Kalibrasyonu yeniden yap") }
+    Spacer(Modifier.height(8.dp))
     var showPhotoInformation by remember(image) { mutableStateOf(false) }
     Button(onClick = { showPhotoInformation = !showPhotoInformation }) {
         Text(if (showPhotoInformation) "Fotoğraf bilgilerini gizle" else "Fotoğraf bilgileri")
@@ -607,7 +610,6 @@ private fun ReadyDetails(
             )
         }
     }
-    Button(onClick = onCalibrate) { Text(if (calibration == null) "Kartla kalibre et" else "Kalibrasyonu yeniden yap") }
 
     Spacer(Modifier.height(8.dp))
     when (val iris = s.iris) {

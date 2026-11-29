@@ -113,7 +113,7 @@ internal fun PdResultScreen(
         if (copyStatus.isNotEmpty()) Text(copyStatus)
 
         Button(onClick = onNewMeasurement, modifier = Modifier.fillMaxWidth()) {
-            Text("Yeni ölçüm")
+            Text("Yeni ölçüm yap")
         }
         Text("Yeni ölçüme geçince bu ekrandaki geçici bilgiler sıfırlanır. Saklamak istediğiniz sonucu önce kopyalayın.")
 
