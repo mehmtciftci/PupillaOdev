@@ -571,11 +571,14 @@ private fun ReadyDetails(
     val image = s.image
     val orientation = image.sourceOrientation
 
-    Button(onClick = onCalibrate) { Text(if (calibration == null) "Kartla kalibre et" else "Kalibrasyonu yeniden yap") }
-    Spacer(Modifier.height(8.dp))
     var showPhotoInformation by remember(image) { mutableStateOf(false) }
-    Button(onClick = { showPhotoInformation = !showPhotoInformation }) {
-        Text(if (showPhotoInformation) "Fotoğraf bilgilerini gizle" else "Fotoğraf bilgileri")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onCalibrate, modifier = Modifier.weight(1f)) {
+            Text(if (calibration == null) "Kartla kalibre et" else "Kalibrasyonu yeniden yap")
+        }
+        Button(onClick = { showPhotoInformation = !showPhotoInformation }, modifier = Modifier.weight(1f)) {
+            Text(if (showPhotoInformation) "Fotoğraf bilgilerini gizle" else "Fotoğraf bilgileri")
+        }
     }
     if (showPhotoInformation) {
         Text("Kamera: ${image.cameraFacing.labelTr}")
