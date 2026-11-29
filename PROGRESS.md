@@ -1026,3 +1026,10 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 - MainActivity.kt ve VerificationScreen.kt görünüm metinleri değişti; ölçüm/kalite/kamera hesapları aynı. assembleDebug testDebugUnitTest '-Pkotlin.incremental=false' BUILD SUCCESSFUL; 89 test, 0 hata/başarısızlık; yer tutucu kelime taraması temiz.
 - APK masaüstünde güncellendi, telefona adb install -r Success ile kuruldu ve MainActivity COLD Status: ok. Güncel telefon görüntüsünde başlık/tekrarların kalktığı, kısa not/tema düğmesinin kaldığı, kameranın daha yukarı başladığı ve çekim düğmelerinin ekrana sığdığı gözlendi. Fotoğraf çekimi/PD doğruluğu bu görünüm kontrolünde yeniden test edilmedi.
 - Faz 5 devam ediyor. Sonraki adım gerçek kartlı fotoğrafla ön sonuç/kopyalama/yeni ölçüm akışının telefon doğrulamasına devam etmek. Fotoğraf/katılımcı verisi Git dışında tutulur.
+
+### 2026-11-29 — Codex — Kamera üzerinde kısa uyarı ve flaş
+- Kullanıcı isteğiyle kısa kamera rehberi en üst satırdan kaldırılıp canlı kamera görüntüsünün üstüne yarı saydam koyu kutuda yerleştirildi. Flaş simgesi kamera görüntüsünün sağ üst köşesinde ayrı yuvarlak zemin üzerinde. Tema simgesi üstte kalır; başka uzun açıklama eklenmedi.
+- CameraPreviewWithControls yalnız canlı önizlemeyi ve arayüz katmanını çizer; kaydedilen fotoğrafa yazı/simge eklenmez. Dikey ve yatay önizleme aynı bileşeni kullanır. Flaş işlevi/donanım kontrolü ve ölçüm/kalite mantığı değiştirilmedi.
+- assembleDebug testDebugUnitTest '-Pkotlin.incremental=false' BUILD SUCCESSFUL; 89 test, 0 hata/başarısızlık. Yer tutucu kelime taraması temiz. APK masaüstünde güncellendi, adb install -r Success, MainActivity COLD Status: ok.
+- Güncel telefonda canlı görüntü üzerinde kısa uyarı ve sağ üst flaş konumu gözlendi; ön kamerada flaş simgesi pasif. Yatay görünüm bu değişiklikten sonra fiziksel olarak denenmedi. Gerçek flaşlı çekim önceki kullanıcı teyidine dayanır; bu yerleşim kontrolünde tekrar çekim yapılmadı. Telefon görüntüsü Git dışında.
+- Faz 5 devam ediyor. Sonraki adım yatay önizleme yerleşimini ve gerçek kartlı fotoğrafla ön sonuç/kopyalama/yeni ölçüm akışını doğrulamak.

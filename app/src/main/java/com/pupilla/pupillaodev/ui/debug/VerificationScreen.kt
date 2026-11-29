@@ -36,6 +36,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -390,25 +392,6 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
             val captureEnabled = hasPermission && imageCapture != null &&
                 state !is ScreenState.Working && !galleryPickerOpen
 
-            if (hasPermission) {
-                IconButton(
-                    enabled = captureEnabled && hasFlashUnit,
-                    onClick = { flashEnabled = !flashEnabled },
-                ) {
-                    Icon(
-                        painter = painterResource(if (flashEnabled) R.drawable.ic_flash_on else R.drawable.ic_flash_off),
-                        contentDescription = when {
-                            !hasFlashUnit -> "Bu kamerada flaş desteklenmiyor"
-                            flashEnabled -> "Flaş açık, kapatmak için dokunun"
-                            else -> "Flaş kapalı, açmak için dokunun"
-                        },
-                        tint = if (captureEnabled && hasFlashUnit && flashEnabled)
-                            MaterialTheme.colorScheme.primary else
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = if (captureEnabled && hasFlashUnit) 1f else 0.38f),
-                    )
-                }
-            }
-
             if (state is ScreenState.Ready) {
                 Row {
                     Button(enabled = hasPermission && state !is ScreenState.Working && !galleryPickerOpen, onClick = switchCamera) {
@@ -427,8 +410,12 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                     ) {
                         val previewHeight = minOf(maxHeight, maxWidth * 3f / 4f)
                         val previewWidth = previewHeight * 4f / 3f
-                        AndroidView(
-                            factory = { previewView },
+                        CameraPreviewWithControls(
+                            previewView = previewView,
+                            flashAvailable = hasFlashUnit,
+                            flashEnabled = flashEnabled,
+                            controlsEnabled = captureEnabled,
+                            onToggleFlash = { flashEnabled = !flashEnabled },
                             modifier = Modifier.width(previewWidth).height(previewHeight),
                         )
                     }
@@ -443,8 +430,12 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                     }
                 }
             } else if (hasPermission) {
-                AndroidView(
-                    factory = { previewView },
+                CameraPreviewWithControls(
+                    previewView = previewView,
+                    flashAvailable = hasFlashUnit,
+                    flashEnabled = flashEnabled,
+                    controlsEnabled = captureEnabled,
+                    onToggleFlash = { flashEnabled = !flashEnabled },
                     modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f),
                 )
                 Row {
@@ -477,6 +468,55 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                     showIrisCalibration,
                     { showIrisCalibration = !showIrisCalibration },
                 )
+            }
+        }
+    }
+}
+
+/** UI controls are drawn over the preview only; saved photo pixels stay untouched. */
+@Composable
+private fun CameraPreviewWithControls(
+    previewView: PreviewView,
+    flashAvailable: Boolean,
+    flashEnabled: Boolean,
+    controlsEnabled: Boolean,
+    onToggleFlash: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier) {
+        AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+        Row(
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(8.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Surface(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                color = Color.Black.copy(alpha = 0.7f),
+                contentColor = Color.White,
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Text(
+                    "Kamera göz hizasında olsun. Yüz ve kart aynı karede görünsün.",
+                    modifier = Modifier.padding(10.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Surface(color = Color.Black.copy(alpha = 0.7f), shape = MaterialTheme.shapes.extraLarge) {
+                IconButton(enabled = controlsEnabled && flashAvailable, onClick = onToggleFlash) {
+                    Icon(
+                        painter = painterResource(if (flashEnabled) R.drawable.ic_flash_on else R.drawable.ic_flash_off),
+                        contentDescription = when {
+                            !flashAvailable -> "Bu kamerada flaş desteklenmiyor"
+                            flashEnabled -> "Flaş açık, kapatmak için dokunun"
+                            else -> "Flaş kapalı, açmak için dokunun"
+                        },
+                        tint = when {
+                            !controlsEnabled || !flashAvailable -> Color.White.copy(alpha = 0.38f)
+                            flashEnabled -> Color.Yellow
+                            else -> Color.White
+                        },
+                    )
+                }
             }
         }
     }
