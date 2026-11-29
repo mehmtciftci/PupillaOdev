@@ -340,7 +340,6 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier = modifier) {
         val viewportMaxHeight = maxHeight
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-            Text("PupilÖlç")
             Text("Çekim rehberi: Kamera göz hizasında olsun. Yüz ve kart aynı fotoğrafta görünsün; kart gözleri kapatmasın.")
             Spacer(Modifier.height(8.dp))
 
