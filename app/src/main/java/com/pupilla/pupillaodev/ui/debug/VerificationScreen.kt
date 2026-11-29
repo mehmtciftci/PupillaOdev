@@ -31,6 +31,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
@@ -46,10 +49,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.pupilla.pupillaodev.Config
+import com.pupilla.pupillaodev.R
 import com.pupilla.pupillaodev.data.CapturedPhotoStore
 import com.pupilla.pupillaodev.camera.CameraFacing
 import com.pupilla.pupillaodev.camera.ImageLoadResult
@@ -115,6 +120,8 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
 
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var hasFlashUnit by remember { mutableStateOf(false) }
+    var flashEnabled by remember { mutableStateOf(false) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var state by remember { mutableStateOf<ScreenState>(ScreenState.Idle) }
@@ -217,6 +224,8 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
 
     LaunchedEffect(hasPermission, lensFacing) {
         imageCapture = null
+        hasFlashUnit = false
+        flashEnabled = false
         cameraError = null
         if (!hasPermission) return@LaunchedEffect
         try {
@@ -225,11 +234,13 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
             preview.setSurfaceProvider(previewView.surfaceProvider)
             val capture = ImageCapture.Builder()
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                .setFlashMode(ImageCapture.FLASH_MODE_OFF)
                 .build()
             val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
             provider.unbindAll()
-            provider.bindToLifecycle(activity, selector, preview, capture)
+            val camera = provider.bindToLifecycle(activity, selector, preview, capture)
             cameraProvider = provider
+            hasFlashUnit = camera.cameraInfo.hasFlashUnit()
             imageCapture = capture
         } catch (e: Exception) {
             cameraError = "Kamera açılamadı: ${e.message}"
@@ -248,6 +259,8 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
         capture.targetRotation = display.rotation
         val rotationDegrees = surfaceRotationToDegrees(capture.targetRotation)
         val saveThisCapture = saveCaptures
+        capture.flashMode = if (hasFlashUnit && flashEnabled)
+            ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
 
         resetPhotoState()
         captureFile.delete()
@@ -381,6 +394,25 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
             }
             val captureEnabled = hasPermission && imageCapture != null &&
                 state !is ScreenState.Working && !galleryPickerOpen
+
+            if (hasPermission) {
+                IconButton(
+                    enabled = captureEnabled && hasFlashUnit,
+                    onClick = { flashEnabled = !flashEnabled },
+                ) {
+                    Icon(
+                        painter = painterResource(if (flashEnabled) R.drawable.ic_flash_on else R.drawable.ic_flash_off),
+                        contentDescription = when {
+                            !hasFlashUnit -> "Bu kamerada flaş desteklenmiyor"
+                            flashEnabled -> "Flaş açık, kapatmak için dokunun"
+                            else -> "Flaş kapalı, açmak için dokunun"
+                        },
+                        tint = if (captureEnabled && hasFlashUnit && flashEnabled)
+                            MaterialTheme.colorScheme.primary else
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = if (captureEnabled && hasFlashUnit) 1f else 0.38f),
+                    )
+                }
+            }
 
             if (state is ScreenState.Ready) {
                 Row {
