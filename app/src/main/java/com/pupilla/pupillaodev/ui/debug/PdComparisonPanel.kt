@@ -40,9 +40,12 @@ fun PdComparisonPanel(
     cameraFacing: CameraFacing,
     exifValue: Int,
     trailingAction: (@Composable RowScope.() -> Unit)? = null,
+    expanded: Boolean? = null,
+    onExpandedChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
-    var expanded by remember { mutableStateOf(false) }
+    var localExpanded by remember { mutableStateOf(false) }
+    val isExpanded = expanded ?: localExpanded
     var participantCode by remember { mutableStateOf("") }
     var captureNumber by remember { mutableStateOf("") }
     var firstReference by remember { mutableStateOf("") }
@@ -53,14 +56,18 @@ fun PdComparisonPanel(
     Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
-            onClick = { expanded = !expanded },
+            onClick = {
+                val nextExpanded = !isExpanded
+                localExpanded = nextExpanded
+                onExpandedChange(nextExpanded)
+            },
             modifier = if (trailingAction != null) Modifier.weight(1f) else Modifier,
         ) {
-            Text(if (expanded) "Referans karşılaştırmasını gizle" else "Referansla PD karşılaştır")
+            Text(if (isExpanded) "Referans karşılaştırmasını gizle" else "Referansla PD karşılaştır")
         }
         trailingAction?.invoke(this)
     }
-    if (!expanded) return
+    if (!isExpanded) return
 
     Column {
         Text(RESULT_WARNING)

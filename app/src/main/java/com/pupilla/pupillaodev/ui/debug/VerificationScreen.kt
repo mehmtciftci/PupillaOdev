@@ -630,14 +630,23 @@ private fun ReadyDetails(
         }
     }
 
+    var showReferenceComparison by remember(image) { mutableStateOf(false) }
     PdComparisonPanel(
         centers = (s.iris as? IrisMappingResult.Success)?.centers,
         calibration = calibration,
         quality = s.quality,
         cameraFacing = image.cameraFacing,
         exifValue = orientation.exifValue,
+        expanded = showReferenceComparison,
+        onExpandedChange = { expanded ->
+            showReferenceComparison = expanded
+            if (expanded && showIrisCalibration) onToggleIrisCalibration()
+        },
         trailingAction = {
-            Button(onClick = onToggleIrisCalibration, modifier = Modifier.weight(1f)) {
+            Button(onClick = {
+                if (!showIrisCalibration) showReferenceComparison = false
+                onToggleIrisCalibration()
+            }, modifier = Modifier.weight(1f)) {
                 Text(if (showIrisCalibration) "Yedek kalibrasyonu gizle" else "Yedek kalibrasyon (iris)")
             }
         },
