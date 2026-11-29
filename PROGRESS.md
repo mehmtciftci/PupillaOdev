@@ -1033,3 +1033,8 @@ Yalnızca sonuçları yaz; fotoğrafları bu tabloya, depoya veya sohbete ekleme
 - assembleDebug testDebugUnitTest '-Pkotlin.incremental=false' BUILD SUCCESSFUL; 89 test, 0 hata/başarısızlık. Yer tutucu kelime taraması temiz. APK masaüstünde güncellendi, adb install -r Success, MainActivity COLD Status: ok.
 - Güncel telefonda canlı görüntü üzerinde kısa uyarı ve sağ üst flaş konumu gözlendi; ön kamerada flaş simgesi pasif. Yatay görünüm bu değişiklikten sonra fiziksel olarak denenmedi. Gerçek flaşlı çekim önceki kullanıcı teyidine dayanır; bu yerleşim kontrolünde tekrar çekim yapılmadı. Telefon görüntüsü Git dışında.
 - Faz 5 devam ediyor. Sonraki adım yatay önizleme yerleşimini ve gerçek kartlı fotoğrafla ön sonuç/kopyalama/yeni ölçüm akışını doğrulamak.
+
+### 2026-11-29 — Codex — Sol üst pupilla ölçüm simgesi
+- Kullanıcı isteğiyle sol üst boşluğa göz, iris/pupilla ve küçük ölçü çizgisinden oluşan özgün ic_pupil_measure vektörü eklendi. MainActivity üst satırında 36 dp, temanın ana rengiyle çizilir; yalnız görsel kimliktir, tıklama eylemi yok. Sağdaki tema düğmesi ve kamera üzerindeki uyarı/flaş korunur.
+- assembleDebug testDebugUnitTest '-Pkotlin.incremental=false' BUILD SUCCESSFUL; 89 test, 0 hata/başarısızlık; yer tutucu kelime taraması temiz. APK masaüstünde güncellendi ve telefona adb install -r Success ile kuruldu; MainActivity COLD Status: ok. Telefon ekranında sol üst simgenin yerleşimi görsel kontrol edildi. Yeni ölçüm doğruluğu veya kamera çekimi testi yapılmadı.
+- Faz 5 devam ediyor; sonraki adım gerçek kartlı fotoğrafta sonuç akışının telefon doğrulamasına devam. Simgede gerçek ölçüm sayısı veya kişisel veri yok.
