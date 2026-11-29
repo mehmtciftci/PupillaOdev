@@ -636,11 +636,13 @@ private fun ReadyDetails(
         quality = s.quality,
         cameraFacing = image.cameraFacing,
         exifValue = orientation.exifValue,
+        trailingAction = {
+            Button(onClick = onToggleIrisCalibration, modifier = Modifier.weight(1f)) {
+                Text(if (showIrisCalibration) "Yedek kalibrasyonu gizle" else "Yedek kalibrasyon (iris)")
+            }
+        },
     )
 
-    Button(onClick = onToggleIrisCalibration) {
-        Text(if (showIrisCalibration) "Yedek kalibrasyonu gizle" else "Yedek kalibrasyon (iris)")
-    }
     if (showIrisCalibration) {
         when (val result = s.irisCalibration) {
             is IrisCalibrationResult.Failure -> Text("Yedek kalibrasyon ölçülemedi: ${result.reason}")

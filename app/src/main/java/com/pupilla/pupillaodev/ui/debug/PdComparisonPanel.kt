@@ -4,6 +4,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
@@ -36,6 +40,7 @@ fun PdComparisonPanel(
     quality: QualityAnalysis?,
     cameraFacing: CameraFacing,
     exifValue: Int,
+    trailingAction: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
@@ -48,8 +53,14 @@ fun PdComparisonPanel(
     val comparisonTime = remember(centers) { Instant.now().toString() }
 
     Spacer(Modifier.height(12.dp))
-    Button(onClick = { expanded = !expanded }) {
-        Text(if (expanded) "Referans karşılaştırmasını gizle" else "Referansla PD karşılaştır")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = { expanded = !expanded },
+            modifier = if (trailingAction != null) Modifier.weight(1f) else Modifier,
+        ) {
+            Text(if (expanded) "Referans karşılaştırmasını gizle" else "Referansla PD karşılaştır")
+        }
+        trailingAction?.invoke(this)
     }
     if (!expanded) return
 
