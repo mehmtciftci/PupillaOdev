@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -98,7 +97,7 @@ private sealed interface ScreenState {
     ) : ScreenState
 }
 
-/** Temporary M1 verification UI; its observations are not connected to measurement assignment. */
+/** Photo capture, calibration and preliminary measurement UI. */
 @Composable
 fun VerificationScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -127,8 +126,6 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var state by remember { mutableStateOf<ScreenState>(ScreenState.Idle) }
-    var observedMirror by remember { mutableStateOf(ObservedMirror.NOT_SET) }
-    var observedEye by remember { mutableStateOf(ObservedEye468.NOT_SET) }
     var calibrating by remember { mutableStateOf(false) }
     var showingResult by remember { mutableStateOf(false) }
     var calibration by remember { mutableStateOf<CalibrationResult.Success?>(null) }
@@ -143,8 +140,6 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     }
 
     fun resetPhotoState() {
-        observedMirror = ObservedMirror.NOT_SET
-        observedEye = ObservedEye468.NOT_SET
         calibrating = false
         showingResult = false
         calibration = null
@@ -457,10 +452,6 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                 is ScreenState.Failed -> Text(s.reason)
                 is ScreenState.Ready -> ReadyContent(
                     s,
-                    observedMirror,
-                    { observedMirror = it },
-                    observedEye,
-                    { observedEye = it },
                     isLandscape,
                     viewportMaxHeight,
                     calibration?.takeIf { it.imageSpace === s.image.imageSpace },
@@ -525,10 +516,6 @@ private fun CameraPreviewWithControls(
 @Composable
 private fun ReadyContent(
     s: ScreenState.Ready,
-    observedMirror: ObservedMirror,
-    onMirror: (ObservedMirror) -> Unit,
-    observedEye: ObservedEye468,
-    onEye: (ObservedEye468) -> Unit,
     isLandscape: Boolean,
     viewportHeight: androidx.compose.ui.unit.Dp,
     calibration: CalibrationResult.Success?,
@@ -537,7 +524,6 @@ private fun ReadyContent(
     onToggleIrisCalibration: () -> Unit,
 ) {
     val image = s.image
-    val orientation = image.sourceOrientation
     val centers = (s.iris as? IrisMappingResult.Success)?.centers
 
     if (isLandscape) {
@@ -561,14 +547,14 @@ private fun ReadyContent(
             Column(
                 modifier = Modifier.weight(0.62f).fillMaxHeight().verticalScroll(rememberScrollState())
             ) {
-                ReadyDetails(s, observedMirror, onMirror, observedEye, onEye, calibration, onCalibrate,
+                ReadyDetails(s, calibration, onCalibrate,
                     showIrisCalibration, onToggleIrisCalibration)
             }
         }
     } else {
         IrisDebugOverlay(image = image, centers = centers)
         Spacer(Modifier.height(8.dp))
-        ReadyDetails(s, observedMirror, onMirror, observedEye, onEye, calibration, onCalibrate,
+        ReadyDetails(s, calibration, onCalibrate,
             showIrisCalibration, onToggleIrisCalibration)
     }
 }
@@ -576,10 +562,6 @@ private fun ReadyContent(
 @Composable
 private fun ReadyDetails(
     s: ScreenState.Ready,
-    observedMirror: ObservedMirror,
-    onMirror: (ObservedMirror) -> Unit,
-    observedEye: ObservedEye468,
-    onEye: (ObservedEye468) -> Unit,
     calibration: CalibrationResult.Success?,
     onCalibrate: () -> Unit,
     showIrisCalibration: Boolean,
@@ -669,35 +651,6 @@ private fun ReadyDetails(
         }
     }
 
-    Spacer(Modifier.height(12.dp))
-    var showDeveloperObservations by remember(image) { mutableStateOf(false) }
-    Button(onClick = { showDeveloperObservations = !showDeveloperObservations }) {
-        Text(if (showDeveloperObservations) "Geliştirici gözlemlerini gizle" else "Geliştirici gözlemleri")
-    }
-    if (showDeveloperObservations) {
-        Text("Gözlemin: kâğıttaki R dik fotoğrafta nasıl görünüyor?")
-        ObservedMirror.entries.forEach {
-            FilterChip(selected = it == observedMirror, onClick = { onMirror(it) }, label = { Text(it.label) })
-        }
-        if (mirrorObservationConflicts(orientation.includesMirror, observedMirror)) {
-            Text("UYARI: Gözlemin EXIF tahminiyle uyuşmuyor. Bu satırı olduğu gibi PROGRESS'e yaz.")
-        }
-
-        Spacer(Modifier.height(8.dp))
-        Text("Gözlemin: kırmızı nokta (468) hangi gözünde? (yanağına işaret koyarak bak)")
-        ObservedEye468.entries.forEach {
-            FilterChip(selected = it == observedEye, onClick = { onEye(it) }, label = { Text(it.label) })
-        }
-
-        Spacer(Modifier.height(8.dp))
-        Text("PROGRESS tablosuna elle yazılacak satır:")
-        Text(
-            formatRecordLine(
-                image.cameraFacing, s.displayRotationDegrees, orientation.exifValue,
-                orientation.name, orientation.includesMirror, observedMirror, observedEye,
-            )
-        )
-    }
 }
 
 private fun fmt(v: Double) = String.format(Locale.US, "%.1f", v)
