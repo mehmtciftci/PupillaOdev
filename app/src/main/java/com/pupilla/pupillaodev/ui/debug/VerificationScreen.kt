@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -616,11 +617,11 @@ private fun ReadyDetails(
 
     Spacer(Modifier.height(8.dp))
     when (val iris = s.iris) {
-        is IrisMappingResult.Failure -> Text("Binoküler PD ölçülemedi: ${iris.reason}")
+        is IrisMappingResult.Failure -> PdMeasurementWarning(iris.reason)
         is IrisMappingResult.Success -> when (
             val pd = BinocularPd.measure(iris.centers, calibration, s.quality?.report?.verdict)
         ) {
-            is BinocularPdResult.Failure -> Text("Binoküler PD ölçülemedi: ${pd.error.messageTr}")
+            is BinocularPdResult.Failure -> PdMeasurementWarning(pd.error.messageTr)
             is BinocularPdResult.Success -> {
                 val pdMm = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pd.pdMm)
                 val pdPx = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pd.pdPx)
@@ -667,6 +668,29 @@ private fun ReadyDetails(
         }
     }
 
+}
+
+@Composable
+private fun PdMeasurementWarning(reason: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+            Icon(
+                painterResource(R.drawable.ic_warning),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Binoküler PD ölçülemedi", style = MaterialTheme.typography.titleSmall)
+                Text(reason, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
 }
 
 private fun fmt(v: Double) = String.format(Locale.US, "%.1f", v)
