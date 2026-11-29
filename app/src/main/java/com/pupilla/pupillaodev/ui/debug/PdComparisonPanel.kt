@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +43,6 @@ fun PdComparisonPanel(
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
-    var acknowledged by remember { mutableStateOf(false) }
     var participantCode by remember { mutableStateOf("") }
     var captureNumber by remember { mutableStateOf("") }
     var firstReference by remember { mutableStateOf("") }
@@ -65,12 +63,7 @@ fun PdComparisonPanel(
     if (!expanded) return
 
     Column {
-        Text("Araştırma karşılaştırması — kalite onayı verilmemiş ham PD hesabı")
-        Text("Bu değerin doğruluğu henüz doğrulanmadı. Gözlük siparişi için kullanmayın. Kartın gözlerden farklı derinlikte olması sonucu etkiler.")
-        Text("Kalite durumu: ${quality?.report?.verdict ?: "ölçülemedi"}")
-        Checkbox(checked = acknowledged, onCheckedChange = { acknowledged = it })
-        Text("Bu hesabı yalnızca pupillometreyle karşılaştırma için kullandığımı onaylıyorum.")
-        if (!acknowledged) return@Column
+        Text(RESULT_WARNING)
 
         if (centers == null) {
             Text("Karşılaştırma hesaplanamadı: iris merkezleri bulunamadı.")
@@ -82,8 +75,7 @@ fun PdComparisonPanel(
             return@Column
         }
         raw as BinocularPdResult.Success
-        Text("Kalite onaysız binoküler PD: ${decimal(raw.pdMm)} mm")
-        Text("Her yeni fotoğrafta kartı yeniden kalibre edin. Referanslara uzak binoküler PD değerlerini girin.")
+        Text("Ön ölçüm: ${decimal(raw.pdMm)} mm")
         OutlinedTextField(
             value = participantCode,
             onValueChange = { participantCode = it; copyStatus = "" },

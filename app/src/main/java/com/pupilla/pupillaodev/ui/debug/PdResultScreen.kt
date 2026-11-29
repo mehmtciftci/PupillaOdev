@@ -34,7 +34,7 @@ import com.pupilla.pupillaodev.vision.IrisCenters
 import com.pupilla.pupillaodev.vision.QualityAnalysis
 import java.util.Locale
 
-private const val RESULT_WARNING = "Uygulama henüz geliştirme aşamasındadır. Ölçümlerde yüksek hata olabilir. Bu ön sonucu gözlük siparişi veya cam montajı için kullanmayın."
+internal const val RESULT_WARNING = "Uygulama geliştirme aşamasındadır. Ölçüm hatalı olabilir; gözlük siparişi veya cam montajı için kullanmayın."
 
 /** Displays the existing reference-comparison calculation without granting quality approval. */
 @Composable
