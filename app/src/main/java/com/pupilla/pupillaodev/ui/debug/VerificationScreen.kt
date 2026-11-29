@@ -340,9 +340,6 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier = modifier) {
         val viewportMaxHeight = maxHeight
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-            Text("Çekim rehberi: Kamera göz hizasında olsun. Yüz ve kart aynı fotoğrafta görünsün; kart gözleri kapatmasın.")
-            Spacer(Modifier.height(8.dp))
-
             Button(
                 enabled = state !is ScreenState.Working && !galleryPickerOpen,
                 onClick = {
@@ -355,7 +352,6 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                     }
                 },
             ) { Text("Galeriden fotoğraf yükle") }
-            Text("Yüz ve kart aynı fotoğrafta görünmeli. Yükledikten sonra kartı yeniden kalibre edin.")
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(
@@ -372,10 +368,10 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                         }
                     },
                 )
-                Text("Yeni çekimleri galeriye kaydet")
+                Text("Galeriye kaydet")
             }
             if (saveCaptures) {
-                Text("Her yeni kamera çekiminin orijinali galeriye kaydedilir. İki çekimi peş peşe alıp sonra galeriden açabilirsiniz.")
+                Text("Yeni çekimler galeriye kaydedilir.")
             }
             if (saveStatus.isNotEmpty()) Text(saveStatus)
 

@@ -49,7 +49,11 @@ class MainActivity : ComponentActivity() {
                             Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("PupilÖlç", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "Kamera göz hizasında olsun. Yüz ve kart aynı karede görünsün.",
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                             IconButton(onClick = {
                                 darkMode = !darkMode
                                 preferences.edit().putBoolean("dark_mode", darkMode).apply()
