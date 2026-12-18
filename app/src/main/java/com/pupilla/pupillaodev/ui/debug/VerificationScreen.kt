@@ -28,12 +28,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
@@ -67,15 +70,23 @@ import com.pupilla.pupillaodev.measure.BinocularPd
 import com.pupilla.pupillaodev.measure.BinocularPdResult
 import com.pupilla.pupillaodev.measure.IrisCalibration
 import com.pupilla.pupillaodev.measure.IrisCalibrationResult
+import com.pupilla.pupillaodev.measure.MeasurementScale
+import com.pupilla.pupillaodev.measure.MeasurementScaleSource
 import com.pupilla.pupillaodev.measure.QualityVerdict
 import com.pupilla.pupillaodev.ui.calibration.CardCalibrationScreen
+import com.pupilla.pupillaodev.ui.calibration.FittingHeightScreen
+import com.pupilla.pupillaodev.ui.calibration.FittingHeightSelection
+import com.pupilla.pupillaodev.ui.calibration.IrisCenterReviewScreen
 import com.pupilla.pupillaodev.vision.FaceLandmarkerRunner
 import com.pupilla.pupillaodev.vision.FaceQualityAnalyzer
 import com.pupilla.pupillaodev.vision.IrisDebugOverlay
 import com.pupilla.pupillaodev.vision.IrisMappingResult
+import com.pupilla.pupillaodev.vision.IrisCenters
 import com.pupilla.pupillaodev.vision.LandmarkMapper
 import com.pupilla.pupillaodev.vision.LandmarkRunResult
+import com.pupilla.pupillaodev.vision.NormalizedLandmark
 import com.pupilla.pupillaodev.vision.QualityAnalysis
+import com.pupilla.pupillaodev.vision.SubjectEye
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -95,6 +106,7 @@ private sealed interface ScreenState {
         val iris: IrisMappingResult,
         val irisCalibration: IrisCalibrationResult,
         val quality: QualityAnalysis? = null,
+        val landmarks: List<NormalizedLandmark>? = null,
     ) : ScreenState
 }
 
@@ -116,8 +128,12 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                 PackageManager.PERMISSION_GRANTED
         )
     }
+    var cameraOpened by remember { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasPermission = it
+        cameraOpened = it
+        if (!it) cameraError = "Kamera izni verilmedi. Fotoğrafı galeriden seçebilirsiniz."
     }
 
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
@@ -125,11 +141,14 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     var hasFlashUnit by remember { mutableStateOf(false) }
     var flashEnabled by remember { mutableStateOf(false) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
-    var cameraError by remember { mutableStateOf<String?>(null) }
     var state by remember { mutableStateOf<ScreenState>(ScreenState.Idle) }
+    var reviewingEyeCenters by remember { mutableStateOf(false) }
+    var editedIrisCenters by remember { mutableStateOf<IrisCenters?>(null) }
     var calibrating by remember { mutableStateOf(false) }
+    var markingFittingHeight by remember { mutableStateOf(false) }
     var showingResult by remember { mutableStateOf(false) }
-    var calibration by remember { mutableStateOf<CalibrationResult.Success?>(null) }
+    var calibration by remember { mutableStateOf<MeasurementScale?>(null) }
+    var fittingHeightSelection by remember { mutableStateOf<FittingHeightSelection?>(null) }
     var showIrisCalibration by remember { mutableStateOf(false) }
     var galleryPickerOpen by remember { mutableStateOf(false) }
     var saveCaptures by remember { mutableStateOf(false) }
@@ -141,9 +160,13 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     }
 
     fun resetPhotoState() {
+        reviewingEyeCenters = false
+        editedIrisCenters = null
         calibrating = false
+        markingFittingHeight = false
         showingResult = false
         calibration = null
+        fittingHeightSelection = null
         showIrisCalibration = false
         state = ScreenState.Working
     }
@@ -153,6 +176,7 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
         captureFile.delete()
         saveStatus = ""
         cameraError = null
+        cameraOpened = false
         state = ScreenState.Idle
     }
 
@@ -182,7 +206,16 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                             IrisCalibration.calibrate(run.landmarks, image.imageSpace)
                         else -> IrisCalibrationResult.Failure("İris kenar noktaları bulunamadı.")
                     }
-                    state = ScreenState.Ready(image, rotationDegrees, iris, irisCalibration, quality)
+                    editedIrisCenters = (iris as? IrisMappingResult.Success)?.centers
+                    reviewingEyeCenters = editedIrisCenters != null
+                    state = ScreenState.Ready(
+                        image = image,
+                        displayRotationDegrees = rotationDegrees,
+                        iris = iris,
+                        irisCalibration = irisCalibration,
+                        quality = quality,
+                        landmarks = (run as? LandmarkRunResult.Success)?.landmarks,
+                    )
                 }
             }
         } catch (e: CancellationException) {
@@ -228,12 +261,15 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    LaunchedEffect(hasPermission, lensFacing) {
+    LaunchedEffect(hasPermission, lensFacing, cameraOpened) {
         imageCapture = null
         hasFlashUnit = false
         flashEnabled = false
         cameraError = null
-        if (!hasPermission) return@LaunchedEffect
+        if (!hasPermission || !cameraOpened) {
+            cameraProvider?.unbindAll()
+            return@LaunchedEffect
+        }
         try {
             val provider = ProcessCameraProvider.awaitInstance(context)
             val preview = Preview.Builder().build()
@@ -306,15 +342,45 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     }
 
     val readyForCalibration = state as? ScreenState.Ready
+    if (reviewingEyeCenters && readyForCalibration != null && editedIrisCenters != null) {
+        IrisCenterReviewScreen(
+            image = readyForCalibration.image,
+            automaticCenters = (readyForCalibration.iris as IrisMappingResult.Success).centers,
+            centers = editedIrisCenters!!,
+            onCentersChanged = { editedIrisCenters = it },
+            onNext = {
+                reviewingEyeCenters = false
+                markingFittingHeight = true
+            },
+            onBack = { reviewingEyeCenters = false },
+            modifier = modifier,
+        )
+        return
+    }
     if (calibrating && readyForCalibration != null) {
         // Full-screen: the zoomable photo must not sit inside the scrolling column below.
         CardCalibrationScreen(
             image = readyForCalibration.image,
+            irisEstimateAvailable = readyForCalibration.irisCalibration is IrisCalibrationResult.Success &&
+                readyForCalibration.quality?.report?.verdict != QualityVerdict.REJECTED,
+            irisEstimateStatus = when {
+                readyForCalibration.quality?.report?.verdict == QualityVerdict.REJECTED ->
+                    "Fotoğraf kalite kontrolünde reddedildi; yedek kalibrasyon kullanılamaz."
+                readyForCalibration.irisCalibration is IrisCalibrationResult.Failure ->
+                    "İris yedek kalibrasyonu kullanılamıyor: ${readyForCalibration.irisCalibration.reason}"
+                else -> "İris yedek kalibrasyonu kullanılamıyor."
+            },
             onConfirmed = {
                 calibration = it
                 showIrisCalibration = false
                 calibrating = false
                 showingResult = true
+            },
+            onUseIrisEstimate = {
+                calibration = readyForCalibration.irisCalibration as? IrisCalibrationResult.Success
+                showIrisCalibration = false
+                calibrating = false
+                showingResult = calibration != null
             },
             onCancel = { calibrating = false },
             modifier = modifier,
@@ -322,14 +388,48 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
         return
     }
 
+    if (markingFittingHeight && readyForCalibration != null) {
+        val activeCalibration = calibration?.takeIf { it.imageSpace === readyForCalibration.image.imageSpace }
+        val activeFittingSelection = fittingHeightSelection?.takeIf {
+            it.rightBottomA.imageSpace === readyForCalibration.image.imageSpace
+        }
+        FittingHeightScreen(
+            image = readyForCalibration.image,
+            centers = editedIrisCenters,
+            meanIrisDiameterPx = (readyForCalibration.irisCalibration as? IrisCalibrationResult.Success)?.meanDiameterPx,
+            initialSelection = activeFittingSelection,
+            onConfirmed = {
+                fittingHeightSelection = it
+                markingFittingHeight = false
+                if (activeCalibration == null) {
+                    calibrating = true
+                    showingResult = false
+                } else {
+                    showingResult = true
+                }
+            },
+            onCancel = { markingFittingHeight = false },
+            modifier = modifier,
+        )
+        return
+    }
+
     if (showingResult && readyForCalibration != null) {
         PdResultScreen(
-            centers = (readyForCalibration.iris as? IrisMappingResult.Success)?.centers,
+            centers = editedIrisCenters,
             irisFailureReason = (readyForCalibration.iris as? IrisMappingResult.Failure)?.reason,
-            calibration = calibration,
+            landmarks = readyForCalibration.landmarks,
+            imageSpace = readyForCalibration.image.imageSpace,
+            imageIsMirrored = readyForCalibration.image.sourceOrientation.includesMirror,
+            calibration = calibration?.takeIf { it.imageSpace === readyForCalibration.image.imageSpace },
+            fittingHeightSelection = fittingHeightSelection?.takeIf {
+                it.rightBottomA.imageSpace === readyForCalibration.image.imageSpace
+            },
             quality = readyForCalibration.quality,
             cameraFacing = readyForCalibration.image.cameraFacing,
             exifValue = readyForCalibration.image.sourceOrientation.exifValue,
+            onMarkFittingHeight = { markingFittingHeight = true },
+            onReviewEyeCenters = { reviewingEyeCenters = true },
             onBack = { showingResult = false },
             onRecalibrate = { calibrating = true },
             onNewMeasurement = { startNewMeasurement() },
@@ -344,20 +444,56 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier = modifier) {
         val viewportMaxHeight = maxHeight
         Column(Modifier.fillMaxSize().verticalScroll(contentScrollState).padding(12.dp)) {
-            if (state !is ScreenState.Ready) {
-                Button(
-                    enabled = state !is ScreenState.Working && !galleryPickerOpen,
-                    onClick = {
-                        try {
-                            galleryPickerOpen = true
-                            galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        } catch (_: Exception) {
-                            galleryPickerOpen = false
-                            cameraError = "Fotoğraf seçici açılamadı."
+            MeasurementStepIndicator(if (state is ScreenState.Ready) 2 else 1, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            if (state !is ScreenState.Ready && !cameraOpened && state !is ScreenState.Working) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("Çekimden önce", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                        Text("• Gözlüğünüzü her zaman taktığınız gibi takın; burnunuzda kaymış olmasın.")
+                        Text("• Telefonu dik ve göz hizanızda, yaklaşık 45–60 cm uzakta tutun.")
+                        Text("• Başınızı doğal duruşunuzda tutun; ekrana değil, kameranın merceğine bakın.")
+                        Text("• Işık yüzünüze önden gelsin; camlarda parlama varsa hafifçe yön değiştirin.")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                enabled = !galleryPickerOpen,
+                                onClick = {
+                                    if (hasPermission) {
+                                        cameraOpened = true
+                                        cameraError = null
+                                    } else {
+                                        permissionLauncher.launch(Manifest.permission.CAMERA)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Kamerayı aç") }
+                            Button(
+                                enabled = !galleryPickerOpen,
+                                onClick = {
+                                    try {
+                                        galleryPickerOpen = true
+                                        galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                    } catch (_: Exception) {
+                                        galleryPickerOpen = false
+                                        cameraError = "Fotoğraf seçici açılamadı."
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Fotoğraf yükle") }
                         }
-                    },
-                ) { Text("Galeriden fotoğraf yükle") }
+                        Text(
+                            "Ölçüm cihazınızda yapılır. Fotoğraflar sunucuya gönderilmez; galeriye yalnızca kaydetmeyi açarsanız eklenir.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
 
+            if (cameraOpened && state !is ScreenState.Ready && state !is ScreenState.Working) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(
                         checked = saveCaptures,
@@ -382,7 +518,7 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
 
             }
 
-            if (!hasPermission && state !is ScreenState.Ready) {
+            if (cameraOpened && !hasPermission && state !is ScreenState.Ready) {
                 Text("Kamera izni gerekli.")
                 Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
                     Text("Kamera iznini ver")
@@ -399,7 +535,7 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
 
             if (state is ScreenState.Ready) {
                 Button(onClick = { startNewMeasurement() }) { Text("Yeni ölçüm yap") }
-            } else if (hasPermission && isLandscape) {
+            } else if (cameraOpened && hasPermission && state !is ScreenState.Ready && isLandscape) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BoxWithConstraints(
                         modifier = Modifier.weight(1f).height(viewportMaxHeight * 0.72f),
@@ -426,7 +562,7 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                         }
                     }
                 }
-            } else if (hasPermission) {
+            } else if (cameraOpened && hasPermission && state !is ScreenState.Ready) {
                 CameraPreviewWithControls(
                     previewView = previewView,
                     flashAvailable = hasFlashUnit,
@@ -449,17 +585,19 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(8.dp))
 
             when (val s = state) {
-                ScreenState.Idle -> Text("Henüz fotoğraf çekilmedi.")
+            ScreenState.Idle -> if (cameraOpened) Text("Kamera hazır. Fotoğraf çekebilir veya yeni ölçümden önce galeriden seçebilirsiniz.")
                 ScreenState.Working -> Text("İşleniyor…")
                 is ScreenState.Failed -> Text(s.reason)
                 is ScreenState.Ready -> ReadyContent(
                     s,
+                    editedIrisCenters,
                     isLandscape,
                     viewportMaxHeight,
                     calibration?.takeIf { it.imageSpace === s.image.imageSpace },
                     { calibrating = true },
                     showIrisCalibration,
                     { showIrisCalibration = !showIrisCalibration },
+                    { reviewingEyeCenters = true },
                 )
             }
         }
@@ -489,7 +627,7 @@ private fun CameraPreviewWithControls(
                 shape = MaterialTheme.shapes.small,
             ) {
                 Text(
-                    "Kamera göz hizasında olsun. Yüz ve kart aynı karede görünsün.",
+                    "Kamerayı göz hizasında tutun. Kart kalibrasyonu isteğe bağlıdır.",
                     modifier = Modifier.padding(10.dp),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -518,15 +656,17 @@ private fun CameraPreviewWithControls(
 @Composable
 private fun ReadyContent(
     s: ScreenState.Ready,
+    centers: IrisCenters?,
     isLandscape: Boolean,
     viewportHeight: androidx.compose.ui.unit.Dp,
-    calibration: CalibrationResult.Success?,
+    calibration: MeasurementScale?,
     onCalibrate: () -> Unit,
     showIrisCalibration: Boolean,
     onToggleIrisCalibration: () -> Unit,
+    onReviewEyeCenters: () -> Unit,
 ) {
     val image = s.image
-    val centers = (s.iris as? IrisMappingResult.Success)?.centers
+    var selectedEye by remember(image) { mutableStateOf(SubjectEye.RIGHT) }
 
     if (isLandscape) {
         Row(
@@ -543,39 +683,76 @@ private fun ReadyContent(
                 IrisDebugOverlay(
                     image = image,
                     centers = centers,
+                    selectedEye = selectedEye,
                     modifier = Modifier.width(displayWidth).height(displayHeight),
                 )
             }
             Column(
                 modifier = Modifier.weight(0.62f).fillMaxHeight().verticalScroll(rememberScrollState())
             ) {
-                ReadyDetails(s, calibration, onCalibrate,
-                    showIrisCalibration, onToggleIrisCalibration)
+                ReadyDetails(s, centers, calibration, onCalibrate,
+                    showIrisCalibration, onToggleIrisCalibration, selectedEye, { selectedEye = it }, onReviewEyeCenters)
             }
         }
     } else {
-        IrisDebugOverlay(image = image, centers = centers)
+        IrisDebugOverlay(
+            image = image,
+            centers = centers,
+            selectedEye = selectedEye,
+        )
         Spacer(Modifier.height(8.dp))
-        ReadyDetails(s, calibration, onCalibrate,
-            showIrisCalibration, onToggleIrisCalibration)
+        ReadyDetails(s, centers, calibration, onCalibrate,
+            showIrisCalibration, onToggleIrisCalibration, selectedEye, { selectedEye = it }, onReviewEyeCenters)
     }
 }
 
 @Composable
 private fun ReadyDetails(
     s: ScreenState.Ready,
-    calibration: CalibrationResult.Success?,
+    centers: IrisCenters?,
+    calibration: MeasurementScale?,
     onCalibrate: () -> Unit,
     showIrisCalibration: Boolean,
     onToggleIrisCalibration: () -> Unit,
+    selectedEye: SubjectEye,
+    onSelectedEyeChange: (SubjectEye) -> Unit,
+    onReviewEyeCenters: () -> Unit,
 ) {
     val image = s.image
     val orientation = image.sourceOrientation
 
     var showPhotoInformation by remember(image) { mutableStateOf(false) }
+    val pdResult = centers?.let { BinocularPd.measure(it, calibration, s.quality?.report?.verdict) }
+    val pdWarningReason = when (val iris = s.iris) {
+        is IrisMappingResult.Failure -> iris.reason
+        is IrisMappingResult.Success -> (pdResult as? BinocularPdResult.Failure)?.error?.messageTr
+    }
+    if (pdWarningReason != null &&
+        (calibration != null || s.quality?.report?.verdict == QualityVerdict.REJECTED || centers == null)
+    ) {
+        PdMeasurementWarning(pdWarningReason)
+    }
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        if (selectedEye == SubjectEye.RIGHT) Button(onClick = { onSelectedEyeChange(SubjectEye.RIGHT) }, modifier = Modifier.weight(1f)) {
+            Text("Sağ gözü kontrol et")
+        } else androidx.compose.material3.OutlinedButton(onClick = { onSelectedEyeChange(SubjectEye.RIGHT) }, modifier = Modifier.weight(1f)) {
+            Text("Sağ gözü kontrol et")
+        }
+        if (selectedEye == SubjectEye.LEFT) Button(onClick = { onSelectedEyeChange(SubjectEye.LEFT) }, modifier = Modifier.weight(1f)) {
+            Text("Sol gözü kontrol et")
+        } else androidx.compose.material3.OutlinedButton(onClick = { onSelectedEyeChange(SubjectEye.LEFT) }, modifier = Modifier.weight(1f)) {
+            Text("Sol gözü kontrol et")
+        }
+    }
+    Text("Fotoğraftaki kırmızı ve mavi merkez işaretlerini kontrol edin.")
+    OutlinedButton(onClick = onReviewEyeCenters, modifier = Modifier.fillMaxWidth()) {
+        Text("Göz merkezlerini düzenle")
+    }
+
     Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         Button(onClick = onCalibrate, modifier = Modifier.weight(1f)) {
-            Text(if (calibration == null) "Kartla kalibre et" else "Kalibrasyonu yeniden yap")
+            Text(if (calibration == null) "Kartla kalibre et (önerilen)" else "Kalibrasyonu yeniden yap")
         }
         Button(onClick = { showPhotoInformation = !showPhotoInformation }, modifier = Modifier.weight(1f)) {
             Text(if (showPhotoInformation) "Fotoğraf bilgilerini gizle" else "Fotoğraf bilgileri")
@@ -593,9 +770,10 @@ private fun ReadyDetails(
         when (val iris = s.iris) {
             is IrisMappingResult.Failure -> Text("İris noktaları yok: ${iris.reason}")
             is IrisMappingResult.Success -> {
-                val c = iris.centers
+                val c = centers ?: iris.centers
                 Text("468 (kırmızı): ${fmt(c.landmark468.xPx)}, ${fmt(c.landmark468.yPx)} px | görüntü içinde: ${c.landmark468.isInsideImage}")
                 Text("473 (mavi): ${fmt(c.landmark473.xPx)}, ${fmt(c.landmark473.yPx)} px | görüntü içinde: ${c.landmark473.isInsideImage}")
+                if (c != iris.centers) Text("Koordinatlar kullanıcı tarafından düzeltildi.")
                 Text("Sağ/sol eşleme: doğrulanmadı (bu ekran ölçüm sonucuna bağlı değil).")
             }
         }
@@ -604,36 +782,33 @@ private fun ReadyDetails(
 
         Spacer(Modifier.height(12.dp))
         if (calibration == null) {
-            Text("Kalibrasyon: yapılmadı.")
+            Text("Kart kalibrasyonu yapılmadı.")
         } else {
-            Text("Kalibrasyon (kart): ${String.format(Locale.US, "%.5f", calibration.mmPerPx)} mm/piksel")
-            Text(
-                "Kart ucu 1: ${fmt(calibration.pointA.xPx)}, ${fmt(calibration.pointA.yPx)} px | " +
-                    "uç 2: ${fmt(calibration.pointB.xPx)}, ${fmt(calibration.pointB.yPx)} px | " +
-                    "mesafe: ${fmt(calibration.distancePx)} px"
-            )
-        }
-    }
-
-    Spacer(Modifier.height(8.dp))
-    when (val iris = s.iris) {
-        is IrisMappingResult.Failure -> PdMeasurementWarning(iris.reason)
-        is IrisMappingResult.Success -> when (
-            val pd = BinocularPd.measure(iris.centers, calibration, s.quality?.report?.verdict)
-        ) {
-            is BinocularPdResult.Failure -> PdMeasurementWarning(pd.error.messageTr)
-            is BinocularPdResult.Success -> {
-                val pdMm = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pd.pdMm)
-                val pdPx = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pd.pdPx)
-                Text("Binoküler PD: $pdMm mm ($pdPx piksel)")
-                Text("Kart ile gözler farklı derinlikteyse ölçüm sapabilir.")
+            val sourceLabel = if (calibration.source == MeasurementScaleSource.CARD) "Kart" else "Yaklaşık iris yedeği"
+            Text("Kalibrasyon ($sourceLabel): ${String.format(Locale.US, "%.5f", calibration.mmPerPx)} mm/piksel")
+            if (calibration is CalibrationResult.Success) {
+                Text(
+                    "Kart ucu 1: ${fmt(calibration.pointA.xPx)}, ${fmt(calibration.pointA.yPx)} px | " +
+                        "uç 2: ${fmt(calibration.pointB.xPx)}, ${fmt(calibration.pointB.yPx)} px | " +
+                        "mesafe: ${fmt(calibration.distancePx)} px"
+                )
+            } else {
+                Text("İris çapı kişiden kişiye değişir; bu ölçek yaklaşık ön kontrol içindir.")
             }
         }
     }
 
+    Spacer(Modifier.height(8.dp))
+    if (pdResult is BinocularPdResult.Success) {
+        val pdMm = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pdResult.pdMm)
+        val pdPx = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pdResult.pdPx)
+        Text("Binoküler PD: $pdMm mm ($pdPx piksel)")
+        Text("Kart ile gözler farklı derinlikteyse ölçüm sapabilir.")
+    }
+
     var showReferenceComparison by remember(image) { mutableStateOf(false) }
     PdComparisonPanel(
-        centers = (s.iris as? IrisMappingResult.Success)?.centers,
+        centers = centers,
         calibration = calibration,
         quality = s.quality,
         cameraFacing = image.cameraFacing,

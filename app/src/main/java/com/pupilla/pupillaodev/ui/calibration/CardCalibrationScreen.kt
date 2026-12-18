@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -80,6 +81,9 @@ private val TURKISH = Locale.forLanguageTag("tr-TR")
 fun CardCalibrationScreen(
     image: OrientedImage,
     onConfirmed: (CalibrationResult.Success) -> Unit,
+    onUseIrisEstimate: () -> Unit,
+    irisEstimateAvailable: Boolean,
+    irisEstimateStatus: String,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -130,6 +134,8 @@ fun CardCalibrationScreen(
     }
 
     val header: @Composable () -> Unit = {
+        com.pupilla.pupillaodev.ui.debug.MeasurementStepIndicator(3, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
         Text("Kart kalibrasyonu")
         Text(instruction)
         Text("İki parmakla sıkıştırarak yakınlaştırın, tek parmakla sürükleyerek kaydırın; kart ucunu yakınlaştırıp dokunun.")
@@ -192,6 +198,12 @@ fun CardCalibrationScreen(
                 onClick = { calibration?.let(onConfirmed) },
             ) { Text("Kalibrasyonu onayla") }
         }
+        OutlinedButton(
+            enabled = irisEstimateAvailable,
+            onClick = onUseIrisEstimate,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Kartı atla • irisle yaklaşık ölç") }
+        if (!irisEstimateAvailable) Text(irisEstimateStatus)
     }
 
     val screenModifier = modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)
@@ -224,9 +236,25 @@ fun ImagePointPicker(
     onPointTapped: (ImagePoint) -> Unit,
     onTapOutsideImage: () -> Unit,
     modifier: Modifier = Modifier,
+    referenceMarkers: List<Pair<ImagePoint, String>> = emptyList(),
+    showMagnifier: Boolean = false,
+    focusPointIndex: Int? = null,
+    connectFirstPair: Boolean = true,
+    connectSecondPair: Boolean = true,
+    pointColors: List<Color> = emptyList(),
+    pointLabels: List<String> = emptyList(),
+    selectedPointIndex: Int? = null,
+    ignoreMagnifierTaps: Boolean = false,
+    drawPointMarkers: Boolean = true,
+    selectedPairIndex: Int? = null,
+    firstPairLabel: String? = null,
+    secondPairLabel: String? = null,
 ) {
     require(points.all { it.imageSpace === image.imageSpace }) {
         "Points and photo must use the same image coordinate space."
+    }
+    require(referenceMarkers.all { it.first.imageSpace === image.imageSpace }) {
+        "Reference markers and photo must use the same image coordinate space."
     }
 
     // Display-only copy (same limit as the debug overlay); all coordinates stay in full-resolution image space.
@@ -287,6 +315,12 @@ fun ImagePointPicker(
             }
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
+                    val magnifierSizePx = 112f * density
+                    val magnifierLeftPx = size.width - magnifierSizePx - 12f * density
+                    if (ignoreMagnifierTaps && showMagnifier &&
+                        offset.x >= magnifierLeftPx && offset.x <= magnifierLeftPx + magnifierSizePx &&
+                        offset.y >= 12f * density && offset.y <= 12f * density + magnifierSizePx
+                    ) return@detectTapGestures
                     val t = transformOrNull() ?: return@detectTapGestures
                     val p = t.viewToImage(ViewPoint(offset.x.toDouble(), offset.y.toDouble()))
                     if (p == null) currentOnTapOutside() else currentOnPointTapped(p)
@@ -319,26 +353,88 @@ fun ImagePointPicker(
         }
 
         val centres = points.map { p -> t.imageToView(p).let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) } }
-        if (centres.size >= 2) {
-            drawLine(Color(0xFFFFEB3B), centres[0], centres[1], strokeWidth = 1f * density)
+        if (connectFirstPair && centres.size >= 2) {
+            val lineColor = Color(0xFFFFEB3B)
+            drawLine(lineColor, centres[0], centres[1], strokeWidth = (if (selectedPairIndex == 0) 3f else 1.5f) * density)
+            firstPairLabel?.let { label ->
+                drawIntoCanvas {
+                    it.nativeCanvas.drawText(label, (centres[0].x + centres[1].x) / 2f, (centres[0].y + centres[1].y) / 2f, textPaint)
+                }
+            }
         }
-        if (centres.size >= 4) {
-            drawLine(Color(0xFF00E5FF), centres[2], centres[3], strokeWidth = 1f * density)
+        if (connectSecondPair && centres.size >= 4) {
+            val lineColor = Color(0xFF00E5FF)
+            drawLine(lineColor, centres[2], centres[3], strokeWidth = (if (selectedPairIndex == 1) 3f else 1.5f) * density)
+            secondPairLabel?.let { label ->
+                drawIntoCanvas {
+                    it.nativeCanvas.drawText(label, (centres[2].x + centres[3].x) / 2f, (centres[2].y + centres[3].y) / 2f, textPaint)
+                }
+            }
+        }
+        referenceMarkers.forEach { (refPoint, label) ->
+            val refView = t.imageToView(refPoint).let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
+            drawCircle(Color.Black.copy(alpha = 0.75f), radius = 5f * density, center = refView)
+            drawCircle(Color(0xFF00E676), radius = 3.5f * density, center = refView)
+            drawIntoCanvas {
+                it.nativeCanvas.drawText(label, refView.x + 6f * density, refView.y - 6f * density, textPaint)
+            }
         }
         val arm = 16f * density
         val gap = 3f * density
         centres.forEachIndexed { i, c ->
+            if (!drawPointMarkers) {
+                drawCircle(Color.White, radius = 3.5f * density, center = c)
+                drawCircle(Color(0xFF263238), radius = 2f * density, center = c)
+                return@forEachIndexed
+            }
+            val markerColor = pointColors.getOrNull(i) ?: Color(0xFFE53935)
+            val markerWidth = if (i == selectedPointIndex) 2.5f * density else 1.5f * density
             // White halo under a red cross so the marker reads on light and dark areas; the gap keeps the
             // exact target pixel visible.
-            for ((color, width) in listOf(Color.White to 3.5f * density, Color(0xFFE53935) to 1.5f * density)) {
+            for ((color, width) in listOf(Color.White to 3.5f * density, markerColor to markerWidth)) {
                 drawLine(color, Offset(c.x - arm, c.y), Offset(c.x - gap, c.y), strokeWidth = width)
                 drawLine(color, Offset(c.x + gap, c.y), Offset(c.x + arm, c.y), strokeWidth = width)
                 drawLine(color, Offset(c.x, c.y - arm), Offset(c.x, c.y - gap), strokeWidth = width)
                 drawLine(color, Offset(c.x, c.y + gap), Offset(c.x, c.y + arm), strokeWidth = width)
             }
             drawIntoCanvas {
-                it.nativeCanvas.drawText("${i + 1}", c.x + arm * 0.6f, c.y - arm * 0.6f, textPaint)
+                val label = pointLabels.getOrNull(i) ?: "${i + 1}"
+                it.nativeCanvas.drawText(label, c.x + arm * 0.6f, c.y - arm * 0.6f, textPaint)
             }
+        }
+
+        val focus = points.getOrNull(focusPointIndex ?: points.lastIndex)
+        if (showMagnifier && focus != null) {
+            val sourceX = (focus.xPx / image.imageSpace.width * displayBitmap.width).toInt()
+                .coerceIn(0, displayBitmap.width - 1)
+            val sourceY = (focus.yPx / image.imageSpace.height * displayBitmap.height).toInt()
+                .coerceIn(0, displayBitmap.height - 1)
+            val destinationSize = (112f * density).toInt().coerceAtLeast(1)
+            val sourceWidth = (destinationSize / (t.scale * image.imageSpace.width / displayBitmap.width * 3.0))
+                .toInt().coerceIn(1, displayBitmap.width)
+            val sourceHeight = (destinationSize / (t.scale * image.imageSpace.height / displayBitmap.height * 3.0))
+                .toInt().coerceIn(1, displayBitmap.height)
+            val cropLeft = (sourceX - sourceWidth / 2).coerceIn(0, displayBitmap.width - sourceWidth)
+            val cropTop = (sourceY - sourceHeight / 2).coerceIn(0, displayBitmap.height - sourceHeight)
+            val destinationLeft = (size.width - destinationSize - 12f * density).toInt().coerceAtLeast(0)
+            val destinationTop = (12f * density).toInt()
+            drawImage(
+                image = displayImage,
+                srcOffset = IntOffset(cropLeft, cropTop),
+                srcSize = IntSize(sourceWidth, sourceHeight),
+                dstOffset = IntOffset(destinationLeft, destinationTop),
+                dstSize = IntSize(destinationSize, destinationSize),
+            )
+            drawRect(
+                color = Color.White,
+                topLeft = Offset(destinationLeft.toFloat(), destinationTop.toFloat()),
+                size = androidx.compose.ui.geometry.Size(destinationSize.toFloat(), destinationSize.toFloat()),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * density),
+            )
+            val centerX = destinationLeft + destinationSize / 2f
+            val centerY = destinationTop + destinationSize / 2f
+            drawLine(Color.Red, Offset(centerX - 8f * density, centerY), Offset(centerX + 8f * density, centerY), 2f * density)
+            drawLine(Color.Red, Offset(centerX, centerY - 8f * density), Offset(centerX, centerY + 8f * density), 2f * density)
         }
     }
 }

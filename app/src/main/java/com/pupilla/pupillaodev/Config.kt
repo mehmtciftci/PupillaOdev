@@ -22,6 +22,15 @@ object Config {
     /** Approximate population reference in PROJECT_SPEC §2.3; Google Research, MediaPipe Iris (2020). */
     const val IRIS_REFERENCE_DIAMETER_MM = 11.7
 
+    /** Temporary starter-overlay heuristics copied from the inspected website's guide-placement code. */
+    const val FRAME_GUIDE_BOTTOM_OFFSET_LENS_RATIO = 0.4
+    const val FRAME_GUIDE_BOTTOM_OFFSET_MM = 3.0
+
+    /** Website guide spans in mm, converted to pixels by the iris-derived px/mm estimate; display only. */
+    const val FRAME_GUIDE_TEMPLE_TOP_MM = 26.0
+    const val FRAME_GUIDE_TEMPLE_BOTTOM_MM = 5.0
+    const val FRAME_GUIDE_BOTTOM_INNER_GAP_MM = 2.0
+
     /**
      * GEÇİCİ, yalnızca arayüz: işaretleme ekranındaki yakınlaştırma sınırları (1.0 = tüm fotoğraf).
      * Ölçüm sonucunu etkilemez; en yüksek değer telefonda kullanılabilirliğe göre ayarlanmalı.

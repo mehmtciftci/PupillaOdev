@@ -8,11 +8,13 @@ import kotlin.math.hypot
 
 sealed interface IrisCalibrationResult {
     data class Success(
-        val mmPerPx: Double,
+        override val mmPerPx: Double,
         val meanDiameterPx: Double,
         val referenceDiameterMm: Double,
-        val imageSpace: ImageSpace,
-    ) : IrisCalibrationResult
+        override val imageSpace: ImageSpace,
+    ) : IrisCalibrationResult, MeasurementScale {
+        override val source: MeasurementScaleSource get() = MeasurementScaleSource.IRIS_ESTIMATE
+    }
 
     data class Failure(val reason: String) : IrisCalibrationResult
 }

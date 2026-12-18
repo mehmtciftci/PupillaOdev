@@ -24,7 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.pupilla.pupillaodev.camera.CameraFacing
 import com.pupilla.pupillaodev.measure.BinocularPd
 import com.pupilla.pupillaodev.measure.BinocularPdResult
-import com.pupilla.pupillaodev.measure.CalibrationResult
+import com.pupilla.pupillaodev.measure.MeasurementScale
+import com.pupilla.pupillaodev.measure.MeasurementScaleSource
 import com.pupilla.pupillaodev.measure.PoseResult
 import com.pupilla.pupillaodev.vision.IrisCenters
 import com.pupilla.pupillaodev.vision.QualityAnalysis
@@ -35,7 +36,7 @@ import java.util.Locale
 @Composable
 fun PdComparisonPanel(
     centers: IrisCenters?,
-    calibration: CalibrationResult.Success?,
+    calibration: MeasurementScale?,
     quality: QualityAnalysis?,
     cameraFacing: CameraFacing,
     exifValue: Int,
@@ -130,7 +131,7 @@ fun PdComparisonPanel(
                     "participant_code", "capture_number", "comparison_at_utc", "reference_1_mm",
                     "reference_2_mm", "reference_mean_mm", "raw_pd_mm", "difference_mm",
                     "quality_verdict", "rejections", "incomplete_checks", "camera", "exif",
-                    "card_mm_per_px", "iris_distance_px", "yaw_deg", "pitch_deg", "roll_deg",
+                    "calibration_source", "card_mm_per_px", "iris_scale_mm_per_px", "iris_distance_px", "yaw_deg", "pitch_deg", "roll_deg",
                     "eye_aperture_ratio", "mean_luma", "laplacian_variance",
                 )
                 val values = listOf(
@@ -139,7 +140,10 @@ fun PdComparisonPanel(
                     quality?.report?.verdict ?: "UNAVAILABLE",
                     quality?.report?.rejections?.joinToString("|") ?: "UNAVAILABLE",
                     quality?.report?.incompleteChecks?.joinToString("|") ?: "UNAVAILABLE",
-                    cameraFacing.name, exifValue, calibration?.mmPerPx, raw.pdPx,
+                    cameraFacing.name, exifValue, calibration?.source,
+                    calibration?.takeIf { it.source == com.pupilla.pupillaodev.measure.MeasurementScaleSource.CARD }?.mmPerPx,
+                    calibration?.takeIf { it.source == com.pupilla.pupillaodev.measure.MeasurementScaleSource.IRIS_ESTIMATE }?.mmPerPx,
+                    raw.pdPx,
                     pose?.yawDeg, pose?.pitchDeg, pose?.rollDeg, m?.minEyeApertureRatio,
                     m?.meanLuma, m?.laplacianVariance,
                 )

@@ -22,14 +22,15 @@ sealed interface CalibrationResult {
      * @property pointB second card-edge point.
      */
     data class Success(
-        val mmPerPx: Double,
+        override val mmPerPx: Double,
         val distancePx: Double,
         val cardWidthMm: Double,
         val pointA: ImagePoint,
         val pointB: ImagePoint,
-    ) : CalibrationResult {
+    ) : CalibrationResult, MeasurementScale {
         /** The oriented image whose pixel space this scale is valid for. */
-        val imageSpace: ImageSpace get() = pointA.imageSpace
+        override val imageSpace: ImageSpace get() = pointA.imageSpace
+        override val source: MeasurementScaleSource get() = MeasurementScaleSource.CARD
     }
 
     data class Failure(val error: CalibrationError) : CalibrationResult

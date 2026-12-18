@@ -65,6 +65,19 @@ class BinocularPdTest {
     }
 
     @Test
+    fun irisScaleCanProvideAnExplicitlyApproximateRawMeasurement() {
+        val estimate = IrisCalibrationResult.Success(
+            mmPerPx = 0.5,
+            meanDiameterPx = 23.4,
+            referenceDiameterMm = 11.7,
+            imageSpace = image,
+        )
+        val result = BinocularPd.calculateForValidation(centers, estimate) as BinocularPdResult.Success
+        assertEquals(75.0, result.pdMm, 1e-10)
+        assertEquals(MeasurementScaleSource.IRIS_ESTIMATE, estimate.source)
+    }
+
+    @Test
     fun rejectsOutOfBoundsOrCoincidentCenters() {
         assertRejected(BinocularPdError.IRIS_OUTSIDE_IMAGE, IrisCenters(a, b.copy(xPx = -1.0)))
         assertRejected(BinocularPdError.COINCIDENT_CENTERS, IrisCenters(a, a))
