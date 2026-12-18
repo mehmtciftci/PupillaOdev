@@ -21,8 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.pupilla.pupillaodev.analysis.MeasurementFacade
 import com.pupilla.pupillaodev.camera.CameraFacing
-import com.pupilla.pupillaodev.measure.BinocularPd
 import com.pupilla.pupillaodev.measure.BinocularPdResult
 import com.pupilla.pupillaodev.measure.MeasurementScale
 import com.pupilla.pupillaodev.measure.MeasurementScaleSource
@@ -77,7 +77,7 @@ fun PdComparisonPanel(
             Text("Karşılaştırma hesaplanamadı: iris merkezleri bulunamadı.")
             return@Column
         }
-        val raw = BinocularPd.calculateForValidation(centers, calibration)
+        val raw = MeasurementFacade.binocularPdRaw(centers, calibration)
         if (raw is BinocularPdResult.Failure) {
             Text("Karşılaştırma hesaplanamadı: ${raw.error.messageTr}")
             return@Column

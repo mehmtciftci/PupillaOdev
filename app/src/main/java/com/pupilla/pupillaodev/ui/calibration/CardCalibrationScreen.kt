@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.pupilla.pupillaodev.analysis.MeasurementFacade
 import com.pupilla.pupillaodev.Config
 import com.pupilla.pupillaodev.camera.OrientedImage
 import com.pupilla.pupillaodev.measure.CalibrationResult
@@ -92,11 +93,11 @@ fun CardCalibrationScreen(
     var notice by remember(image) { mutableStateOf<String?>(null) }
     var knownLengthText by remember(image) { mutableStateOf("") }
     val result: CalibrationResult? =
-        if (points.size >= CALIBRATION_POINT_COUNT) CardCalibration.calibrate(points[0], points[1]) else null
+        if (points.size >= CALIBRATION_POINT_COUNT) MeasurementFacade.cardScale(points[0], points[1]) else null
     val calibration = result as? CalibrationResult.Success
     val lengthMm: Double? =
         if (calibration != null && points.size == POINT_PROMPTS.size) {
-            CardCalibration.measureLengthMm(points[2], points[3], calibration)
+            MeasurementFacade.cardLengthCheckMm(points[2], points[3], calibration)
         } else null
     val knownLengthMm: Double? =
         knownLengthText.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }

@@ -26,18 +26,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.pupilla.pupillaodev.analysis.MeasurementFacade
 import com.pupilla.pupillaodev.camera.CameraFacing
 import com.pupilla.pupillaodev.camera.ExifOrientation
-import com.pupilla.pupillaodev.measure.BinocularPd
 import com.pupilla.pupillaodev.measure.BinocularPdResult
 import com.pupilla.pupillaodev.measure.MeasurementScale
 import com.pupilla.pupillaodev.measure.MeasurementScaleSource
-import com.pupilla.pupillaodev.measure.FittingHeight
 import com.pupilla.pupillaodev.measure.FittingHeightResult
-import com.pupilla.pupillaodev.measure.MonocularPd
-import com.pupilla.pupillaodev.measure.MonocularPdError
 import com.pupilla.pupillaodev.measure.MonocularPdResult
-import com.pupilla.pupillaodev.measure.FacialMidlineLandmarks
 import com.pupilla.pupillaodev.measure.QualityVerdict
 import com.pupilla.pupillaodev.ui.calibration.FittingHeightSelection
 import com.pupilla.pupillaodev.vision.IrisCenters
@@ -83,11 +79,7 @@ internal fun PdResultScreen(
 
         // Reuse the established calculations. Rejected photos still produce no numeric result.
         val result = centers?.let {
-            if (quality?.report?.verdict == QualityVerdict.REJECTED) {
-                BinocularPd.measure(it, calibration, quality.report.verdict)
-            } else {
-                BinocularPd.calculateForValidation(it, calibration)
-            }
+            MeasurementFacade.binocularPdPreliminary(it, calibration, quality?.report?.verdict)
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -111,38 +103,14 @@ internal fun PdResultScreen(
             }
         }
 
-        val monocularResult = when {
-            centers == null -> MonocularPdResult.Failure(MonocularPdError.IRIS_CENTERS_MISSING)
-            quality?.report?.verdict == QualityVerdict.REJECTED ->
-                MonocularPdResult.Failure(MonocularPdError.QUALITY_REJECTED)
-            calibration == null ->
-                MonocularPdResult.Failure(MonocularPdError.CARD_CALIBRATION_REQUIRED)
-            calibration.imageSpace !== imageSpace ->
-                MonocularPdResult.Failure(MonocularPdError.DIFFERENT_IMAGES)
-            else -> {
-                val midline = landmarks?.let {
-                    FacialMidlineLandmarks.extractVerifiedMidline(it, imageSpace)
-                }
-                if (midline == null) {
-                    MonocularPdResult.Failure(MonocularPdError.MIDLINE_UNVERIFIED)
-                } else {
-                    val measured = MonocularPd.measureFromCenters(
-                        centers = centers,
-                        midlinePointA = midline.first,
-                        midlinePointB = midline.second,
-                        mmPerPx = calibration.mmPerPx,
-                        imageIsMirrored = imageIsMirrored,
-                    )
-                    if (measured is MonocularPdResult.Success &&
-                        !measured.irisesOnOppositeSidesOfMidline
-                    ) {
-                        MonocularPdResult.Failure(MonocularPdError.IRISES_NOT_ON_OPPOSITE_SIDES)
-                    } else {
-                        measured
-                    }
-                }
-            }
-        }
+        val monocularResult = MeasurementFacade.monocularPd(
+            centers = centers,
+            landmarks = landmarks,
+            imageSpace = imageSpace,
+            scale = calibration,
+            imageIsMirrored = imageIsMirrored,
+            qualityVerdict = quality?.report?.verdict,
+        )
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Monoküler PD", style = MaterialTheme.typography.titleMedium)
@@ -164,13 +132,13 @@ internal fun PdResultScreen(
             }
         }
 
-        val fittingHeightResult = FittingHeight.measureBoth(
+        val fittingHeightResult = MeasurementFacade.fittingHeight(
             centers = centers,
-            rightFrameBottomPointA = fittingHeightSelection?.rightBottomA,
-            rightFrameBottomPointB = fittingHeightSelection?.rightBottomB,
-            leftFrameBottomPointA = fittingHeightSelection?.leftBottomA,
-            leftFrameBottomPointB = fittingHeightSelection?.leftBottomB,
-            calibration = calibration,
+            rightBottomA = fittingHeightSelection?.rightBottomA,
+            rightBottomB = fittingHeightSelection?.rightBottomB,
+            leftBottomA = fittingHeightSelection?.leftBottomA,
+            leftBottomB = fittingHeightSelection?.leftBottomB,
+            scale = calibration,
             imageIsMirrored = imageIsMirrored,
             qualityVerdict = quality?.report?.verdict,
         )

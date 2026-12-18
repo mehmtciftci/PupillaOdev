@@ -58,6 +58,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.pupilla.pupillaodev.analysis.MeasurementFacade
 import com.pupilla.pupillaodev.Config
 import com.pupilla.pupillaodev.R
 import com.pupilla.pupillaodev.data.CapturedPhotoStore
@@ -66,9 +67,7 @@ import com.pupilla.pupillaodev.camera.ImageLoadResult
 import com.pupilla.pupillaodev.camera.OrientedImage
 import com.pupilla.pupillaodev.camera.OrientedImageLoader
 import com.pupilla.pupillaodev.measure.CalibrationResult
-import com.pupilla.pupillaodev.measure.BinocularPd
 import com.pupilla.pupillaodev.measure.BinocularPdResult
-import com.pupilla.pupillaodev.measure.IrisCalibration
 import com.pupilla.pupillaodev.measure.IrisCalibrationResult
 import com.pupilla.pupillaodev.measure.MeasurementScale
 import com.pupilla.pupillaodev.measure.MeasurementScaleSource
@@ -203,7 +202,7 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                         quality?.report?.verdict == QualityVerdict.REJECTED ->
                             IrisCalibrationResult.Failure("Fotoğraf kalite kontrolünde reddedildi.")
                         run is LandmarkRunResult.Success ->
-                            IrisCalibration.calibrate(run.landmarks, image.imageSpace)
+                            MeasurementFacade.irisScale(run.landmarks, image.imageSpace)
                         else -> IrisCalibrationResult.Failure("İris kenar noktaları bulunamadı.")
                     }
                     editedIrisCenters = (iris as? IrisMappingResult.Success)?.centers
@@ -722,7 +721,7 @@ private fun ReadyDetails(
     val orientation = image.sourceOrientation
 
     var showPhotoInformation by remember(image) { mutableStateOf(false) }
-    val pdResult = centers?.let { BinocularPd.measure(it, calibration, s.quality?.report?.verdict) }
+    val pdResult = centers?.let { MeasurementFacade.binocularPd(it, calibration, s.quality?.report?.verdict) }
     val pdWarningReason = when (val iris = s.iris) {
         is IrisMappingResult.Failure -> iris.reason
         is IrisMappingResult.Success -> (pdResult as? BinocularPdResult.Failure)?.error?.messageTr
