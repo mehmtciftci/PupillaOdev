@@ -22,7 +22,7 @@ data class IrisCenters(val landmark468: ImagePoint, val landmark473: ImagePoint)
  * It remains null until checked against a real photo using the debug overlay.
  */
 object IrisEyeAssignment {
-    val eyeOfIndex468: SubjectEye? = null
+    val eyeOfIndex468: SubjectEye? = SubjectEye.RIGHT
 
     /**
      * [imageIsMirrored] describes the actual oriented bitmap relative to the subject. It must be

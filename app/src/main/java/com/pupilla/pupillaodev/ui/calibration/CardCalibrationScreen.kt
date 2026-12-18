@@ -224,9 +224,13 @@ fun ImagePointPicker(
     onPointTapped: (ImagePoint) -> Unit,
     onTapOutsideImage: () -> Unit,
     modifier: Modifier = Modifier,
+    referenceMarkers: List<Pair<ImagePoint, String>> = emptyList(),
 ) {
     require(points.all { it.imageSpace === image.imageSpace }) {
         "Points and photo must use the same image coordinate space."
+    }
+    require(referenceMarkers.all { it.first.imageSpace === image.imageSpace }) {
+        "Reference markers and photo must use the same image coordinate space."
     }
 
     // Display-only copy (same limit as the debug overlay); all coordinates stay in full-resolution image space.
@@ -324,6 +328,14 @@ fun ImagePointPicker(
         }
         if (centres.size >= 4) {
             drawLine(Color(0xFF00E5FF), centres[2], centres[3], strokeWidth = 1f * density)
+        }
+        referenceMarkers.forEach { (refPoint, label) ->
+            val refView = t.imageToView(refPoint).let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
+            drawCircle(Color.Black.copy(alpha = 0.75f), radius = 5f * density, center = refView)
+            drawCircle(Color(0xFF00E676), radius = 3.5f * density, center = refView)
+            drawIntoCanvas {
+                it.nativeCanvas.drawText(label, refView.x + 6f * density, refView.y - 6f * density, textPaint)
+            }
         }
         val arm = 16f * density
         val gap = 3f * density

@@ -68,16 +68,20 @@ class LandmarkMapperTest {
     }
 
     @Test
-    fun eyeAssignmentRemainsUnresolvedUntilVerified() {
+    fun visuallyVerifiedDefaultMapsIndex468ToSubjectsRightEye() {
         val space = ImageSpace(10, 10)
-        val centers = IrisCenters(ImagePoint(1.0, 1.0, space), ImagePoint(2.0, 2.0, space))
+        val landmark468 = ImagePoint(1.0, 1.0, space)
+        val landmark473 = ImagePoint(2.0, 2.0, space)
+        val centers = IrisCenters(landmark468, landmark473)
 
-        assertEquals(null, IrisEyeAssignment.subjectRightIris(centers, imageIsMirrored = false))
-        assertEquals(null, IrisEyeAssignment.subjectLeftIris(centers, imageIsMirrored = false))
+        assertEquals(SubjectEye.RIGHT, IrisEyeAssignment.eyeOfIndex468)
+        assertSame(landmark468, IrisEyeAssignment.subjectRightIris(centers, imageIsMirrored = false))
+        assertSame(landmark473, IrisEyeAssignment.subjectLeftIris(centers, imageIsMirrored = false))
+        assertEquals(null, IrisEyeAssignment.subjectRightIris(centers, eyeOf468 = null, imageIsMirrored = false))
     }
 
     @Test
-    fun bothEyeAssignmentsAreTestableWithoutChangingTheUnverifiedDefault() {
+    fun explicitEyeAssignmentsCanOverrideTheVerifiedDefaultForTests() {
         val space = ImageSpace(10, 10)
         val landmark468 = ImagePoint(1.0, 1.0, space)
         val landmark473 = ImagePoint(2.0, 2.0, space)

@@ -69,12 +69,15 @@ import com.pupilla.pupillaodev.measure.IrisCalibration
 import com.pupilla.pupillaodev.measure.IrisCalibrationResult
 import com.pupilla.pupillaodev.measure.QualityVerdict
 import com.pupilla.pupillaodev.ui.calibration.CardCalibrationScreen
+import com.pupilla.pupillaodev.ui.calibration.FittingHeightScreen
+import com.pupilla.pupillaodev.ui.calibration.FittingHeightSelection
 import com.pupilla.pupillaodev.vision.FaceLandmarkerRunner
 import com.pupilla.pupillaodev.vision.FaceQualityAnalyzer
 import com.pupilla.pupillaodev.vision.IrisDebugOverlay
 import com.pupilla.pupillaodev.vision.IrisMappingResult
 import com.pupilla.pupillaodev.vision.LandmarkMapper
 import com.pupilla.pupillaodev.vision.LandmarkRunResult
+import com.pupilla.pupillaodev.vision.NormalizedLandmark
 import com.pupilla.pupillaodev.vision.QualityAnalysis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -95,6 +98,7 @@ private sealed interface ScreenState {
         val iris: IrisMappingResult,
         val irisCalibration: IrisCalibrationResult,
         val quality: QualityAnalysis? = null,
+        val landmarks: List<NormalizedLandmark>? = null,
     ) : ScreenState
 }
 
@@ -128,8 +132,10 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
     var cameraError by remember { mutableStateOf<String?>(null) }
     var state by remember { mutableStateOf<ScreenState>(ScreenState.Idle) }
     var calibrating by remember { mutableStateOf(false) }
+    var markingFittingHeight by remember { mutableStateOf(false) }
     var showingResult by remember { mutableStateOf(false) }
     var calibration by remember { mutableStateOf<CalibrationResult.Success?>(null) }
+    var fittingHeightSelection by remember { mutableStateOf<FittingHeightSelection?>(null) }
     var showIrisCalibration by remember { mutableStateOf(false) }
     var galleryPickerOpen by remember { mutableStateOf(false) }
     var saveCaptures by remember { mutableStateOf(false) }
@@ -142,8 +148,10 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
 
     fun resetPhotoState() {
         calibrating = false
+        markingFittingHeight = false
         showingResult = false
         calibration = null
+        fittingHeightSelection = null
         showIrisCalibration = false
         state = ScreenState.Working
     }
@@ -182,7 +190,14 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
                             IrisCalibration.calibrate(run.landmarks, image.imageSpace)
                         else -> IrisCalibrationResult.Failure("İris kenar noktaları bulunamadı.")
                     }
-                    state = ScreenState.Ready(image, rotationDegrees, iris, irisCalibration, quality)
+                    state = ScreenState.Ready(
+                        image = image,
+                        displayRotationDegrees = rotationDegrees,
+                        iris = iris,
+                        irisCalibration = irisCalibration,
+                        quality = quality,
+                        landmarks = (run as? LandmarkRunResult.Success)?.landmarks,
+                    )
                 }
             }
         } catch (e: CancellationException) {
@@ -322,14 +337,43 @@ fun VerificationScreen(modifier: Modifier = Modifier) {
         return
     }
 
+    if (markingFittingHeight && readyForCalibration != null) {
+        val activeCalibration = calibration?.takeIf { it.imageSpace === readyForCalibration.image.imageSpace }
+        val activeFittingSelection = fittingHeightSelection?.takeIf {
+            it.rightBottomA.imageSpace === readyForCalibration.image.imageSpace
+        }
+        FittingHeightScreen(
+            image = readyForCalibration.image,
+            centers = (readyForCalibration.iris as? IrisMappingResult.Success)?.centers,
+            calibration = activeCalibration,
+            qualityVerdict = readyForCalibration.quality?.report?.verdict,
+            initialSelection = activeFittingSelection,
+            onConfirmed = {
+                fittingHeightSelection = it
+                markingFittingHeight = false
+                showingResult = true
+            },
+            onCancel = { markingFittingHeight = false },
+            modifier = modifier,
+        )
+        return
+    }
+
     if (showingResult && readyForCalibration != null) {
         PdResultScreen(
             centers = (readyForCalibration.iris as? IrisMappingResult.Success)?.centers,
             irisFailureReason = (readyForCalibration.iris as? IrisMappingResult.Failure)?.reason,
-            calibration = calibration,
+            landmarks = readyForCalibration.landmarks,
+            imageSpace = readyForCalibration.image.imageSpace,
+            imageIsMirrored = readyForCalibration.image.sourceOrientation.includesMirror,
+            calibration = calibration?.takeIf { it.imageSpace === readyForCalibration.image.imageSpace },
+            fittingHeightSelection = fittingHeightSelection?.takeIf {
+                it.rightBottomA.imageSpace === readyForCalibration.image.imageSpace
+            },
             quality = readyForCalibration.quality,
             cameraFacing = readyForCalibration.image.cameraFacing,
             exifValue = readyForCalibration.image.sourceOrientation.exifValue,
+            onMarkFittingHeight = { markingFittingHeight = true },
             onBack = { showingResult = false },
             onRecalibrate = { calibrating = true },
             onNewMeasurement = { startNewMeasurement() },
@@ -554,7 +598,10 @@ private fun ReadyContent(
             }
         }
     } else {
-        IrisDebugOverlay(image = image, centers = centers)
+        IrisDebugOverlay(
+            image = image,
+            centers = centers,
+        )
         Spacer(Modifier.height(8.dp))
         ReadyDetails(s, calibration, onCalibrate,
             showIrisCalibration, onToggleIrisCalibration)
@@ -573,6 +620,17 @@ private fun ReadyDetails(
     val orientation = image.sourceOrientation
 
     var showPhotoInformation by remember(image) { mutableStateOf(false) }
+    val pdResult = (s.iris as? IrisMappingResult.Success)?.let { iris ->
+        BinocularPd.measure(iris.centers, calibration, s.quality?.report?.verdict)
+    }
+    val pdWarningReason = when (val iris = s.iris) {
+        is IrisMappingResult.Failure -> iris.reason
+        is IrisMappingResult.Success -> (pdResult as? BinocularPdResult.Failure)?.error?.messageTr
+    }
+    if (pdWarningReason != null) {
+        PdMeasurementWarning(pdWarningReason)
+    }
+
     Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         Button(onClick = onCalibrate, modifier = Modifier.weight(1f)) {
             Text(if (calibration == null) "Kartla kalibre et" else "Kalibrasyonu yeniden yap")
@@ -616,19 +674,11 @@ private fun ReadyDetails(
     }
 
     Spacer(Modifier.height(8.dp))
-    when (val iris = s.iris) {
-        is IrisMappingResult.Failure -> PdMeasurementWarning(iris.reason)
-        is IrisMappingResult.Success -> when (
-            val pd = BinocularPd.measure(iris.centers, calibration, s.quality?.report?.verdict)
-        ) {
-            is BinocularPdResult.Failure -> PdMeasurementWarning(pd.error.messageTr)
-            is BinocularPdResult.Success -> {
-                val pdMm = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pd.pdMm)
-                val pdPx = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pd.pdPx)
-                Text("Binoküler PD: $pdMm mm ($pdPx piksel)")
-                Text("Kart ile gözler farklı derinlikteyse ölçüm sapabilir.")
-            }
-        }
+    if (pdResult is BinocularPdResult.Success) {
+        val pdMm = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pdResult.pdMm)
+        val pdPx = String.format(Locale.forLanguageTag("tr-TR"), "%.2f", pdResult.pdPx)
+        Text("Binoküler PD: $pdMm mm ($pdPx piksel)")
+        Text("Kart ile gözler farklı derinlikteyse ölçüm sapabilir.")
     }
 
     var showReferenceComparison by remember(image) { mutableStateOf(false) }

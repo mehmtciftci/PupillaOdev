@@ -140,4 +140,28 @@ class ViewToImageTransformTest {
         assertThrows(IllegalArgumentException::class.java) { ViewportState(0.0, 0.0, 0.0) }
         assertThrows(IllegalArgumentException::class.java) { ViewportState(1.0, Double.NaN, 0.0) }
     }
+
+    @Test fun framePointPickedAfterPinchZoomAndPanStoresIdenticalImagePoint() {
+        val rimPoint = ImagePoint(1650.25, 1980.75, space)
+        val viewW = 1080.0
+        val viewH = 1920.0
+        val initial = ViewToImageTransform(space, viewW, viewH, ViewportState.FIT)
+
+        val zoomPanStates = listOf(
+            initial.viewport,
+            initial.afterGesture(view(540.0, 960.0), view(120.0, -80.0), 2.5, 1.0, 8.0),
+            initial.afterGesture(view(320.0, 1100.0), view(-210.0, 145.0), 5.2, 1.0, 8.0),
+        )
+
+        val storedPoints = zoomPanStates.map { vp ->
+            val t = ViewToImageTransform(space, viewW, viewH, vp)
+            val tappedViewPos = t.imageToView(rimPoint)
+            t.viewToImage(tappedViewPos)!!
+        }
+
+        storedPoints.forEach { picked ->
+            assertImage(rimPoint.xPx, rimPoint.yPx, picked)
+            assertEquals(true, picked.imageSpace === space)
+        }
+    }
 }
